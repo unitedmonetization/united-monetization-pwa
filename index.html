@@ -7,14 +7,14 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
     .box { max-width: 460px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
     h2 { margin-top: 0; font-size: 20px; }
     label { display: block; font-size: 14px; font-weight: 600; margin-top: 10px; }
     input, select { width: 100%; padding: 11px; margin: 6px 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background: #fff; }
-    button, a.btn { display: block; text-align: center; text-decoration: none; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 16px; cursor: pointer; box-sizing: border-box; margin-top: 14px; }
+    button, a.btn { display: block; text-align: center; text-decoration: none; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 16px; cursor: pointer; box-sizing: border-box; margin-top: 14px; font-weight: 600; }
     .hint { font-size: 13px; color: #475569; margin-top: 14px; line-height: 1.5; }
-    .error { color: #b91c1c; font-size: 13px; margin-top: 10px; }
+    .error { color: #b91c1c; font-size: 13px; margin-top: 10px; font-weight: 600; }
     .hidden { display: none; }
   </style>
 </head>
@@ -71,12 +71,13 @@
     import { getFirestore, collection, addDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "PASTE_API_KEY_FROM_CONSOLE",
+      apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
       authDomain: "united-monetization-um.firebaseapp.com",
       projectId: "united-monetization-um",
       storageBucket: "united-monetization-um.firebasestorage.app",
-      messagingSenderId: "PASTE_SENDER_ID_FROM_CONSOLE",
-      appId: "PASTE_APP_ID_FROM_CONSOLE"
+      messagingSenderId: "575314953669",
+      appId: "1:575314953669:web:01c59334bca834f2abf7ac",
+      measurementId: "G-26LMMP8N99"
     };
 
     const app = initializeApp(firebaseConfig);
