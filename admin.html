@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>United Monetization - Admin</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 440px;
+      margin: 36px auto;
+      padding: 16px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .box {
+      background: #fff;
+      padding: 22px;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    }
+    h2, h3 { margin-top: 0; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin: 6px 0 8px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 15px;
+    }
+    button { background: #0f172a; color: #fff; border: 0; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #475569; }
+    .hidden { display: none; }
+    .msg { color: #15803d; font-weight: 600; margin-top: 10px; font-size: 14px; }
+    .err { color: #b91c1c; font-weight: 600; margin-top: 10px; font-size: 14px; }
+    .meta { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Admin Panel</h2>
+
+    <div id="loginBox">
+      <label for="email">Admin Email</label>
+      <input
+        type="email"
+        id="email"
+        value="united.monetization@gmail.com"
+        placeholder="Admin Email"
+      />
+
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Enter password" />
+
+      <button id="loginBtn" type="button">Login</button>
+    </div>
+
+    <div id="panelBox" class="hidden">
+      <h3>Update Today's Link</h3>
+      <div id="activeUser" class="meta"></div>
+
+      <label for="title">Title</label>
+      <input type="text" id="title" placeholder="e.g., Today's Live Session" />
+
+      <label for="date">Date</label>
+      <input type="date" id="date" />
+
+      <label for="url">Link (https:// only)</label>
+      <input type="url" id="url" placeholder="https://example.com" />
+
+      <button id="saveBtn" type="button">Save Link</button>
+      <button id="logoutBtn" class="secondary" type="button">Logout</button>
+    </div>
+
+    <div id="msg" class="msg"></div>
+    <div id="err" class="err"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
+      authDomain: "united-monetization-um.firebaseapp.com",
+      projectId: "united-monetization-um",
+      storageBucket: "united-monetization-um.firebasestorage.app",
+      messagingSenderId: "575314953669",
+      appId: "1:575314953669:web:01c59334bca834f2abf7ac",
+      measurementId: "G-26LMMP8N99"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const loginBox = document.getElementById("loginBox");
+    const panelBox = document.getElementById("panelBox");
+    const activeUser = document.getElementById("activeUser");
+    const msgEl = document.getElementById("msg");
+    const errEl = document.getElementById("err");
+
+    const titleInput = document.getElementById("title");
+    const dateInput = document.getElementById("date");
+    const urlInput = document.getElementById("url");
+
+    function isValidHttpsUrl(raw) {
+      try {
+        const parsed = new URL(String(raw || "").trim());
+        return parsed.protocol === "https:" && Boolean(parsed.hostname);
+      } catch {
+        return false;
+      }
+    }
+
+    function clearMessages() {
+      msgEl.textContent = "";
+      errEl.textContent = "";
+    }
+
+    async function loadCurrentLink() {
+      try {
+        const snap = await getDoc(doc(db, "daily_links", "current"));
+        if (snap.exists()) {
+          const data = snap.data();
+          titleInput.value = data.title || "";
+          dateInput.value = data.date || "";
+          urlInput.value = data.url || "";
+        }
+      } catch {}
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      clearMessages();
+      const isLoggedIn = Boolean(user);
+      loginBox.classList.toggle("hidden", isLoggedIn);
+      panelBox.classList.toggle("hidden", !isLoggedIn);
+
+      if (isLoggedIn) {
+        activeUser.textContent = `Logged in as: ${user.email}`;
+        await loadCurrentLink();
+      } else {
+        activeUser.textContent = "";
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      clearMessages();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        errEl.textContent = "Please enter email and password.";
+        return;
+      }
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (e) {
+        errEl.textContent = e?.message || "Login failed.";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      clearMessages();
+      await signOut(auth);
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      clearMessages();
+
+      const title = titleInput.value.trim();
+      const date = dateInput.value;
+      const url = urlInput.value.trim();
+
+      if (!title || !date || !isValidHttpsUrl(url)) {
+        errEl.textContent = "Enter a valid title, date, and https:// link.";
+        return;
+      }
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+
+      try {
+        await setDoc(
+          doc(db, "daily_links", "current"),
+          {
+            title,
+            date,
+            url,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+        msgEl.textContent = "Today's link updated successfully!";
+      } catch (e) {
+        errEl.textContent = e?.message || "Could not update link.";
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Link";
+      }
+    });
+  </script>
+</body>
+</html>
+9
