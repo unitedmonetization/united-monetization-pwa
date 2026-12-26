@@ -14,7 +14,7 @@
     input, select { width: 100%; padding: 11px; margin: 6px 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background: #fff; }
     button, a.btn { display: block; text-align: center; text-decoration: none; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 16px; cursor: pointer; box-sizing: border-box; margin-top: 14px; font-weight: 600; }
     .hint { font-size: 13px; color: #475569; margin-top: 14px; line-height: 1.5; }
-    .error { color: #b91c1c; font-size: 13px; margin-top: 10px; font-weight: 600; }
+    .error { color: #b91c1c; font-size: 13px; margin-top: 10px; font-weight: 600; word-break: break-word; }
     .hidden { display: none; }
   </style>
 </head>
@@ -68,7 +68,14 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, addDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      initializeFirestore,
+      collection,
+      addDoc,
+      doc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
@@ -81,7 +88,10 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    // Mobile/GitHub Pages network वर WebChannel अडकल्यास auto-detect fallback वापरतो
+    const db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true
+    });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
@@ -104,33 +114,40 @@
       registerBox.classList.add("hidden");
       linkBox.classList.remove("hidden");
 
-      onSnapshot(doc(db, "daily_links", "current"), (snap) => {
-        const titleEl = document.getElementById("linkTitle");
-        const dateEl = document.getElementById("linkDate");
-        const btnEl = document.getElementById("openBtn");
-        const statusEl = document.getElementById("linkStatus");
+      onSnapshot(
+        doc(db, "daily_links", "current"),
+        (snap) => {
+          const titleEl = document.getElementById("linkTitle");
+          const dateEl = document.getElementById("linkDate");
+          const btnEl = document.getElementById("openBtn");
+          const statusEl = document.getElementById("linkStatus");
 
-        if (!snap.exists()) {
-          titleEl.textContent = "No link available today.";
-          dateEl.textContent = "";
-          btnEl.style.display = "none";
-          statusEl.textContent = "";
-          return;
+          if (!snap.exists()) {
+            titleEl.textContent = "No link available today.";
+            dateEl.textContent = "";
+            btnEl.style.display = "none";
+            statusEl.textContent = "";
+            return;
+          }
+
+          const data = snap.data();
+          titleEl.textContent = data.title || "Today's Update";
+          dateEl.textContent = data.date ? `Date: ${data.date}` : "";
+
+          if (isValidHttpsUrl(data.url)) {
+            btnEl.href = data.url.trim();
+            btnEl.style.display = "block";
+            statusEl.textContent = "";
+          } else {
+            btnEl.style.display = "none";
+            statusEl.textContent = "Today's link is under verification.";
+          }
+        },
+        (err) => {
+          document.getElementById("linkTitle").textContent = "Could not load today's link.";
+          document.getElementById("linkStatus").textContent = err?.message || "";
         }
-
-        const data = snap.data();
-        titleEl.textContent = data.title || "Today's Update";
-        dateEl.textContent = data.date ? `Date: ${data.date}` : "";
-
-        if (isValidHttpsUrl(data.url)) {
-          btnEl.href = data.url.trim();
-          btnEl.style.display = "block";
-          statusEl.textContent = "";
-        } else {
-          btnEl.style.display = "none";
-          statusEl.textContent = "Today's link is under verification.";
-        }
-      });
+      );
     }
 
     if (localStorage.getItem(STORAGE_KEY) === "true") {
@@ -172,25 +189,30 @@
       btn.textContent = "Saving...";
 
       try {
-        await addDoc(collection(db, "registrations"), {
-          email,
-          fullName,
-          dob,
-          gender,
-          mobile,
-          channelName,
-          channelLink,
-          videoLink1,
-          createdAt: serverTimestamp()
-        });
+        await Promise.race([
+          addDoc(collection(db, "registrations"), {
+            email,
+            fullName,
+            dob,
+            gender,
+            mobile,
+            channelName,
+            channelLink,
+            videoLink1,
+            createdAt: serverTimestamp()
+          }),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Request timed out. Check Firestore Security Rules or network.")), 10000)
+          )
+        ]);
+
         localStorage.setItem(STORAGE_KEY, "true");
         showDailyLink();
       } catch (err) {
-  btn.disabled = false;
-  btn.textContent = "Submit";
-  errEl.textContent = err?.message || "Could not submit registration. Please try again.";
-}
-
+        btn.disabled = false;
+        btn.textContent = "Submit";
+        errEl.textContent = err?.message || "Could not submit registration. Please try again.";
+      }
     });
   </script>
 </body>
