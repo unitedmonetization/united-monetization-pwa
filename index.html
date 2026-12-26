@@ -185,11 +185,12 @@
         });
         localStorage.setItem(STORAGE_KEY, "true");
         showDailyLink();
-      } catch {
-        btn.disabled = false;
-        btn.textContent = "Submit";
-        errEl.textContent = "Could not submit registration. Please try again.";
-      }
+      } catch (err) {
+  btn.disabled = false;
+  btn.textContent = "Submit";
+  errEl.textContent = err?.message || "Could not submit registration. Please try again.";
+}
+
     });
   </script>
 </body>
