@@ -3,18 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>United Monetization Admin</title>
+  <title>United Monetization Admin - Registrations</title>
   <meta name="theme-color" content="#0f172a" />
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
-    .box { max-width: 760px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
+    .box { max-width: 960px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
     .auth-box { max-width: 440px; }
     h2, h3 { margin-top: 0; }
-    label { display: block; font-size: 14px; font-weight: 600; margin-top: 10px; }
-    input { width: 100%; padding: 11px; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
-    button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+    button { padding: 9px 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button.danger { background: #b91c1c; }
+    .full-btn { width: 100%; margin-top: 14px; padding: 12px; font-size: 15px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; }
-    .topbar button { width: auto; margin: 0; padding: 7px 12px; background: #334155; }
     .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
     .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; }
     .hidden { display: none; }
@@ -22,11 +24,17 @@
     th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
     th { background: #f1f5f9; }
     .table-wrap { overflow-x: auto; }
+    .actions { display: flex; gap: 6px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.hidden { display: none; }
+    .modal { width: 100%; max-width: 460px; background: #fff; padding: 22px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
+    .row { display: flex; gap: 10px; margin-top: 14px; }
+    .row button { flex: 1; }
   </style>
 </head>
 <body>
   <div id="loadingBox" class="box auth-box">
-    <h2>Checking admin access...</h2>
+    <h2>Checking admin authorization...</h2>
   </div>
 
   <div id="adminLoginBox" class="box auth-box hidden">
@@ -38,7 +46,7 @@
       <label for="password">Password *</label>
       <input type="password" id="password" required autocomplete="current-password" />
 
-      <button type="submit" id="loginBtn">Login to Admin Panel</button>
+      <button type="submit" id="loginBtn" class="full-btn">Login</button>
       <div id="loginErr" class="error"></div>
     </form>
   </div>
@@ -46,28 +54,16 @@
   <div id="panelBox" class="box hidden">
     <div class="topbar">
       <span id="adminBadge"></span>
-      <button type="button" id="logoutBtn">Logout</button>
+      <div class="actions">
+        <button type="button" id="refreshBtn" class="secondary">Refresh</button>
+        <button type="button" id="logoutBtn">Logout</button>
+      </div>
     </div>
 
-    <h2>Update Daily Link</h2>
-    <form id="linkForm">
-      <label for="title">Title *</label>
-      <input type="text" id="title" required placeholder="Today's Update" />
+    <h2>Registrations (<span id="regCount">0</span>)</h2>
+    <div id="panelMsg" class="ok"></div>
+    <div id="panelErr" class="error"></div>
 
-      <label for="date">Date *</label>
-      <input type="date" id="date" required />
-
-      <label for="url">HTTPS Link *</label>
-      <input type="url" id="url" required placeholder="https://..." />
-
-      <button type="submit" id="saveBtn">Save Daily Link</button>
-      <div id="saveMsg" class="ok"></div>
-      <div id="saveErr" class="error"></div>
-    </form>
-
-    <hr style="margin:24px 0; border:0; border-top:1px solid #e2e8f0;" />
-
-    <h3>Registrations (<span id="regCount">0</span>)</h3>
     <div class="table-wrap">
       <table>
         <thead>
@@ -77,10 +73,53 @@
             <th>Mobile</th>
             <th>Channel</th>
             <th>Channel Link</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="regRows"></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>Edit Registration</h3>
+      <form id="editForm">
+        <input type="hidden" id="editId" />
+
+        <label for="editEmail">Email *</label>
+        <input type="email" id="editEmail" required />
+
+        <label for="editFullName">Full Name *</label>
+        <input type="text" id="editFullName" required />
+
+        <label for="editDob">Date of Birth *</label>
+        <input type="date" id="editDob" required />
+
+        <label for="editGender">Gender *</label>
+        <select id="editGender" required>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+
+        <label for="editMobile">Mobile *</label>
+        <input type="tel" id="editMobile" required minlength="10" />
+
+        <label for="editChannelName">Channel Name *</label>
+        <input type="text" id="editChannelName" required />
+
+        <label for="editChannelLink">Channel Link *</label>
+        <input type="url" id="editChannelLink" required />
+
+        <label for="editVideoLink1">Video Link 1 *</label>
+        <input type="url" id="editVideoLink1" required />
+
+        <div class="row">
+          <button type="submit" id="saveEditBtn">Save Changes</button>
+          <button type="button" id="cancelEditBtn" class="secondary">Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -96,11 +135,12 @@
       initializeFirestore,
       persistentLocalCache,
       persistentMultipleTabManager,
-      doc,
-      getDoc,
-      setDoc,
       collection,
       getDocs,
+      doc,
+      getDoc,
+      updateDoc,
+      deleteDoc,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -119,15 +159,17 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager()
-      }),
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
       experimentalForceLongPolling: true
     });
 
     const loadingBox = document.getElementById("loadingBox");
     const adminLoginBox = document.getElementById("adminLoginBox");
     const panelBox = document.getElementById("panelBox");
+    const editModal = document.getElementById("editModal");
+
+    let currentAdmin = null;
+    const recordsMap = new Map();
 
     function isValidHttpsUrl(raw) {
       try {
@@ -145,69 +187,170 @@
       document.getElementById("loginErr").textContent = errText;
     }
 
-    async function loadAdminData(user) {
-      loadingBox.classList.add("hidden");
-      adminLoginBox.classList.add("hidden");
-      panelBox.classList.remove("hidden");
-      document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
+    async function loadRegistrations() {
+      const msgEl = document.getElementById("panelMsg");
+      const errEl = document.getElementById("panelErr");
+      errEl.textContent = "";
 
-      try {
-        const linkSnap = await getDoc(doc(db, "daily_links", "current"));
-        if (linkSnap.exists()) {
-          const d = linkSnap.data();
-          document.getElementById("title").value = d.title || "";
-          document.getElementById("date").value = d.date || "";
-          document.getElementById("url").value = d.url || "";
-        }
-      } catch (err) {
-        document.getElementById("saveErr").textContent = `${err?.code || "error"}: ${err?.message || ""}`;
-      }
+      const snap = await getDocs(collection(db, "registrations"));
+      const tbody = document.getElementById("regRows");
+      tbody.innerHTML = "";
+      recordsMap.clear();
+      document.getElementById("regCount").textContent = String(snap.size);
 
-      try {
-        const regSnap = await getDocs(collection(db, "registrations"));
-        const tbody = document.getElementById("regRows");
-        tbody.innerHTML = "";
-        document.getElementById("regCount").textContent = String(regSnap.size);
+      snap.forEach((docSnap) => {
+        const data = docSnap.data();
+        recordsMap.set(docSnap.id, data);
 
-        regSnap.forEach((docSnap) => {
-          const r = docSnap.data();
-          const tr = document.createElement("tr");
-          const cells = [
-            r.fullName || "",
-            r.email || r.authEmail || "",
-            r.mobile || "",
-            r.channelName || "",
-            r.channelLink || ""
-          ];
-          cells.forEach((val, idx) => {
-            const td = document.createElement("td");
-            if (idx === 4 && isValidHttpsUrl(val)) {
-              const a = document.createElement("a");
-              a.href = val;
-              a.target = "_blank";
-              a.rel = "noopener noreferrer";
-              a.textContent = "Open";
-              td.appendChild(a);
-            } else {
-              td.textContent = val;
-            }
-            tr.appendChild(td);
-          });
-          tbody.appendChild(tr);
+        const tr = document.createElement("tr");
+
+        const values = [
+          data.fullName || "",
+          data.email || data.authEmail || "",
+          data.mobile || "",
+          data.channelName || ""
+        ];
+        values.forEach((v) => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
         });
+
+        const linkTd = document.createElement("td");
+        if (isValidHttpsUrl(data.channelLink)) {
+          const a = document.createElement("a");
+          a.href = data.channelLink;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "Open";
+          linkTd.appendChild(a);
+        }
+        tr.appendChild(linkTd);
+
+        const actTd = document.createElement("td");
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "secondary";
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", () => openEditModal(docSnap.id));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "danger";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteRegistration(docSnap.id));
+
+        actions.append(editBtn, delBtn);
+        actTd.appendChild(actions);
+        tr.appendChild(actTd);
+
+        tbody.appendChild(tr);
+      });
+
+      if (!msgEl.textContent) msgEl.textContent = "";
+    }
+
+    function openEditModal(id) {
+      const r = recordsMap.get(id);
+      if (!r) return;
+      document.getElementById("editId").value = id;
+      document.getElementById("editEmail").value = r.email || r.authEmail || "";
+      document.getElementById("editFullName").value = r.fullName || "";
+      document.getElementById("editDob").value = r.dob || "";
+      document.getElementById("editGender").value = r.gender || "Male";
+      document.getElementById("editMobile").value = r.mobile || "";
+      document.getElementById("editChannelName").value = r.channelName || "";
+      document.getElementById("editChannelLink").value = r.channelLink || "";
+      document.getElementById("editVideoLink1").value = r.videoLink1 || "";
+      editModal.classList.remove("hidden");
+    }
+
+    async function deleteRegistration(id) {
+      if (!currentAdmin) return;
+      if (!confirm("ही नोंदणी कायमची डिलीट करायची का?")) return;
+      const msgEl = document.getElementById("panelMsg");
+      const errEl = document.getElementById("panelErr");
+      msgEl.textContent = "";
+      errEl.textContent = "";
+      try {
+        await deleteDoc(doc(db, "registrations", id));
+        msgEl.textContent = "Registration deleted.";
+        await loadRegistrations();
       } catch (err) {
-        document.getElementById("saveErr").textContent = `${err?.code || "error"}: ${err?.message || ""}`;
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Delete failed."}`;
       }
     }
 
+    document.getElementById("editForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentAdmin) return;
+
+      const id = document.getElementById("editId").value;
+      const email = document.getElementById("editEmail").value.trim();
+      const fullName = document.getElementById("editFullName").value.trim();
+      const dob = document.getElementById("editDob").value;
+      const gender = document.getElementById("editGender").value;
+      const mobile = document.getElementById("editMobile").value.replace(/\D/g, "");
+      const channelName = document.getElementById("editChannelName").value.trim();
+      const channelLink = document.getElementById("editChannelLink").value.trim();
+      const videoLink1 = document.getElementById("editVideoLink1").value.trim();
+
+      const msgEl = document.getElementById("panelMsg");
+      const errEl = document.getElementById("panelErr");
+      msgEl.textContent = "";
+      errEl.textContent = "";
+
+      if (
+        !email || !fullName || !dob || !["Male", "Female"].includes(gender) ||
+        mobile.length < 10 || !channelName ||
+        !isValidHttpsUrl(channelLink) || !isValidHttpsUrl(videoLink1)
+      ) {
+        errEl.textContent = "सर्व फील्ड्स आणि valid https:// लिंक्स तपासा.";
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, "registrations", id), {
+          email,
+          fullName,
+          dob,
+          gender,
+          mobile,
+          channelName,
+          channelLink,
+          videoLink1,
+          updatedBy: currentAdmin.uid,
+          updatedAt: serverTimestamp()
+        });
+        editModal.classList.add("hidden");
+        msgEl.textContent = "Registration updated.";
+        await loadRegistrations();
+      } catch (err) {
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Update failed."}`;
+      }
+    });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", () => {
+      editModal.classList.add("hidden");
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      if (currentAdmin) loadRegistrations();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
     onAuthStateChanged(auth, async (user) => {
+      currentAdmin = null;
       if (!user) {
         showLogin();
         return;
       }
 
-      const isAdminEmail = (user.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
-      if (!isAdminEmail) {
+      if ((user.email || "").trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         await signOut(auth);
         showLogin("हा अकाउंट Admin नाही.");
         return;
@@ -217,12 +360,17 @@
         const adminSnap = await getDoc(doc(db, "admins", user.uid));
         if (!adminSnap.exists() || adminSnap.data()?.role !== "admin") {
           await signOut(auth);
-          showLogin('Firestore मध्ये admins/' + user.uid + ' (role: "admin") सेट करा.');
+          showLogin(`Firestore मध्ये admins/${user.uid} (role: "admin") सेट करा.`);
           return;
         }
-        await loadAdminData(user);
+        currentAdmin = user;
+        loadingBox.classList.add("hidden");
+        adminLoginBox.classList.add("hidden");
+        panelBox.classList.remove("hidden");
+        document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
+        await loadRegistrations();
       } catch (err) {
-        showLogin(`${err?.code || "error"}: ${err?.message || "Admin verification failed."}`);
+        showLogin(`${err?.code || "error"}: ${err?.message || "Authorization check failed."}`);
       }
     });
 
@@ -234,7 +382,7 @@
       document.getElementById("loginErr").textContent = "";
 
       if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        document.getElementById("loginErr").textContent = "फक्त " + ADMIN_EMAIL + " वापरता येईल.";
+        document.getElementById("loginErr").textContent = `फक्त ${ADMIN_EMAIL} वापरता येईल.`;
         return;
       }
 
@@ -246,41 +394,7 @@
         document.getElementById("loginErr").textContent = `${err?.code || "error"}: ${err?.message || "Login failed."}`;
       } finally {
         btn.disabled = false;
-        btn.textContent = "Login to Admin Panel";
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await signOut(auth);
-    });
-
-    document.getElementById("linkForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const msgEl = document.getElementById("saveMsg");
-      const errEl = document.getElementById("saveErr");
-      msgEl.textContent = "";
-      errEl.textContent = "";
-
-      const title = document.getElementById("title").value.trim();
-      const date = document.getElementById("date").value;
-      const url = document.getElementById("url").value.trim();
-
-      if (!title || !date || !isValidHttpsUrl(url)) {
-        errEl.textContent = "Title, Date आणि valid https:// लिंक टाका.";
-        return;
-      }
-
-      try {
-        await setDoc(doc(db, "daily_links", "current"), {
-          title,
-          date,
-          url,
-          updatedBy: auth.currentUser.uid,
-          updatedAt: serverTimestamp()
-        });
-        msgEl.textContent = "Daily link saved!";
-      } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Save failed."}`;
+        btn.textContent = "Login";
       }
     });
   </script>
