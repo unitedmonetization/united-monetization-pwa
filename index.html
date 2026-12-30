@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>United Monetization Registration</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
@@ -117,6 +117,8 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
       doc,
       getDoc,
       setDoc,
@@ -138,7 +140,12 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+    const db = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      }),
+      experimentalForceLongPolling: true
+    });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
@@ -177,10 +184,11 @@
       authBox.classList.remove("hidden");
     }
 
-    function showRegister(user) {
+    function showRegister(user, note = "") {
       hideAll();
       registerBox.classList.remove("hidden");
       document.getElementById("userBadge").textContent = user.email || "";
+      document.getElementById("regError").textContent = note;
       const emailInput = document.getElementById("email");
       if (!emailInput.value && user.email) emailInput.value = user.email;
     }
@@ -221,12 +229,12 @@
         },
         (err) => {
           document.getElementById("linkTitle").textContent = "Could not load today's link.";
-          document.getElementById("linkStatus").textContent = err?.message || "";
+          document.getElementById("linkStatus").textContent = `${err?.code || "error"}: ${err?.message || ""}`;
         }
       );
     }
 
-    // index.html वर कोणताही ईमेल (admin सह) User म्हणूनच हाताळला जातो
+    // index.html वर admin ने लॉगिन केलं तरी तो User म्हणूनच चालेल
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (!user) {
@@ -239,6 +247,7 @@
 
       const userFlagKey = `${STORAGE_KEY}_${user.uid}`;
       let isRegistered = localStorage.getItem(userFlagKey) === "true";
+      let note = "";
 
       if (!isRegistered) {
         try {
@@ -247,15 +256,15 @@
             isRegistered = true;
             localStorage.setItem(userFlagKey, "true");
           }
-        } catch {
-          // Allow form if check fails
+        } catch (err) {
+          note = `${err?.code || "error"}: ${err?.message || "Could not verify previous registration."}`;
         }
       }
 
       if (isRegistered) {
         showDailyLink(user);
       } else {
-        showRegister(user);
+        showRegister(user, note);
       }
     });
 
@@ -275,7 +284,7 @@
       try {
         await signInWithEmailAndPassword(auth, email, password);
       } catch (err) {
-        errEl.textContent = err?.message || "Login failed.";
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Login failed."}`;
       } finally {
         loginBtn.disabled = false;
         loginBtn.textContent = "Login";
@@ -298,7 +307,7 @@
       try {
         await createUserWithEmailAndPassword(auth, email, password);
       } catch (err) {
-        errEl.textContent = err?.message || "Account creation failed.";
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Account creation failed."}`;
       }
     });
 
@@ -317,7 +326,7 @@
         await sendPasswordResetEmail(auth, email);
         okEl.textContent = "Password reset लिंक ईमेलवर पाठवली आहे.";
       } catch (err) {
-        errEl.textContent = err?.message || "Reset email पाठवता आला नाही.";
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Reset email पाठवता आला नाही."}`;
       }
     });
 
@@ -358,22 +367,46 @@
 
       try {
         const regRef = doc(db, "registrations", currentUser.uid);
-        const existingSnap = await getDoc(regRef);
-        if (!existingSnap.exists()) {
-          await setDoc(regRef, {
-            uid: currentUser.uid,
-            authEmail: currentUser.email,
-            email, fullName, dob, gender, mobile,
-            channelName, channelLink, videoLink1,
-            createdAt: serverTimestamp()
-          });
+
+        let alreadyExists = false;
+        try {
+          const existingSnap = await Promise.race([
+            getDoc(regRef),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("getDoc timeout")), 8000)
+            )
+          ]);
+          alreadyExists = existingSnap.exists();
+        } catch {
+          alreadyExists = false;
         }
+
+        if (!alreadyExists) {
+          await Promise.race([
+            setDoc(regRef, {
+              uid: currentUser.uid,
+              authEmail: currentUser.email,
+              email, fullName, dob, gender, mobile,
+              channelName, channelLink, videoLink1,
+              createdAt: serverTimestamp()
+            }),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Request timed out. Check Firestore Security Rules or network.")), 12000)
+            )
+          ]);
+        }
+
         localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
         showDailyLink(currentUser);
       } catch (err) {
+        if (err?.code === "permission-denied") {
+          localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
+          showDailyLink(currentUser);
+          return;
+        }
         btn.disabled = false;
         btn.textContent = "Submit";
-        errEl.textContent = err?.message || "Could not submit registration.";
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Could not submit registration."}`;
       }
     });
   </script>
