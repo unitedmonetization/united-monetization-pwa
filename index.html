@@ -25,10 +25,14 @@
   </style>
 </head>
 <body>
-  <!-- 1. Login / Create Account Screen -->
+  <div id="loadingBox" class="box">
+    <h2>Checking session...</h2>
+    <p class="hint">Please wait...</p>
+  </div>
+
   <div id="authBox" class="box hidden">
-    <h2>Login / Sign Up</h2>
-    <p class="hint" style="margin-top:0;">Registration फॉर्ममध्ये जाण्यापूर्वी Email आणि Password ने लॉगिन करा.</p>
+    <h2>User Login / Sign Up</h2>
+    <p class="hint" style="margin-top:0;">Registration फॉर्मसाठी Email आणि Password ने लॉगिन करा.</p>
     <form id="authForm">
       <label for="authEmail">Email *</label>
       <input type="email" id="authEmail" required placeholder="you@example.com" autocomplete="email" />
@@ -46,7 +50,6 @@
     </form>
   </div>
 
-  <!-- 2. Registration Form Screen -->
   <div id="registerBox" class="box hidden">
     <div class="topbar">
       <span id="userBadge"></span>
@@ -87,7 +90,6 @@
     </form>
   </div>
 
-  <!-- 3. Daily Link Screen -->
   <div id="linkBox" class="box hidden">
     <div class="topbar">
       <span id="linkUserBadge"></span>
@@ -132,24 +134,35 @@
       measurementId: "G-26LMMP8N99"
     };
 
+    const ADMIN_EMAIL = "united.monetization@gmail.com";
+    const STORAGE_KEY = "um_pwa_registered_v1";
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    // Mobile/GitHub Pages network वर WebChannel अडकल्यास auto-detect fallback वापरतो
-    const db = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true
-    });
+    const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
+    const loadingBox = document.getElementById("loadingBox");
     const authBox = document.getElementById("authBox");
     const registerBox = document.getElementById("registerBox");
     const linkBox = document.getElementById("linkBox");
-    const STORAGE_KEY = "um_pwa_registered_v1";
 
     let unsubscribeLink = null;
     let currentUser = null;
+
+    function hideAll() {
+      loadingBox.classList.add("hidden");
+      authBox.classList.add("hidden");
+      registerBox.classList.add("hidden");
+      linkBox.classList.add("hidden");
+      if (unsubscribeLink) {
+        unsubscribeLink();
+        unsubscribeLink = null;
+      }
+    }
 
     function isValidHttpsUrl(raw) {
       try {
@@ -160,38 +173,24 @@
       }
     }
 
-    function showAuth() {
-      if (unsubscribeLink) {
-        unsubscribeLink();
-        unsubscribeLink = null;
-      }
-      registerBox.classList.add("hidden");
-      linkBox.classList.add("hidden");
+    function showAuth(msg = "") {
+      hideAll();
       authBox.classList.remove("hidden");
+      document.getElementById("authError").textContent = msg;
     }
 
     function showRegister(user) {
-      if (unsubscribeLink) {
-        unsubscribeLink();
-        unsubscribeLink = null;
-      }
-      authBox.classList.add("hidden");
-      linkBox.classList.add("hidden");
+      hideAll();
       registerBox.classList.remove("hidden");
       document.getElementById("userBadge").textContent = user.email || "";
       const emailInput = document.getElementById("email");
-      if (!emailInput.value && user.email) {
-        emailInput.value = user.email;
-      }
+      if (!emailInput.value && user.email) emailInput.value = user.email;
     }
 
     function showDailyLink(user) {
-      authBox.classList.add("hidden");
-      registerBox.classList.add("hidden");
+      hideAll();
       linkBox.classList.remove("hidden");
       document.getElementById("linkUserBadge").textContent = user.email || "";
-
-      if (unsubscribeLink) unsubscribeLink();
 
       unsubscribeLink = onSnapshot(
         doc(db, "daily_links", "current"),
@@ -236,6 +235,14 @@
         return;
       }
 
+      if ((user.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        window.location.replace("./admin.html");
+        return;
+      }
+
+      hideAll();
+      loadingBox.classList.remove("hidden");
+
       const userFlagKey = `${STORAGE_KEY}_${user.uid}`;
       let isRegistered = localStorage.getItem(userFlagKey) === "true";
 
@@ -247,7 +254,7 @@
             localStorage.setItem(userFlagKey, "true");
           }
         } catch {
-          // Rules/network error: allow form to open so user isn't stuck
+          // Allow form if check fails
         }
       }
 
@@ -258,7 +265,6 @@
       }
     });
 
-    // Login
     document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("authError");
@@ -272,7 +278,6 @@
 
       loginBtn.disabled = true;
       loginBtn.textContent = "Logging in...";
-
       try {
         await signInWithEmailAndPassword(auth, email, password);
       } catch (err) {
@@ -283,7 +288,6 @@
       }
     });
 
-    // Create Account
     document.getElementById("signupBtn").addEventListener("click", async () => {
       const errEl = document.getElementById("authError");
       const okEl = document.getElementById("authStatus");
@@ -293,11 +297,14 @@
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
 
+      if (email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        errEl.textContent = "Admin email ने येथे नवीन अकाउंट बनवता येणार नाही.";
+        return;
+      }
       if (!email || password.length < 6) {
         errEl.textContent = "Valid email आणि किमान 6 अक्षरांचा password टाका.";
         return;
       }
-
       try {
         await createUserWithEmailAndPassword(auth, email, password);
       } catch (err) {
@@ -305,7 +312,6 @@
       }
     });
 
-    // Forgot Password
     document.getElementById("resetBtn").addEventListener("click", async () => {
       const errEl = document.getElementById("authError");
       const okEl = document.getElementById("authStatus");
@@ -317,7 +323,6 @@
         errEl.textContent = "Password reset साठी आधी Email टाका.";
         return;
       }
-
       try {
         await sendPasswordResetEmail(auth, email);
         okEl.textContent = "Password reset लिंक ईमेलवर पाठवली आहे.";
@@ -326,20 +331,15 @@
       }
     });
 
-    // Logout
     document.querySelectorAll(".logoutBtn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         await signOut(auth);
       });
     });
 
-    // Registration submit (One-time per user using setDoc with uid)
     document.getElementById("regForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!currentUser) {
-        showAuth();
-        return;
-      }
+      if (!currentUser) return showAuth();
 
       const btn = document.getElementById("submitBtn");
       const errEl = document.getElementById("regError");
@@ -355,14 +355,9 @@
       const videoLink1 = document.getElementById("videoLink1").value.trim();
 
       if (
-        !email ||
-        !fullName ||
-        !dob ||
-        !["Male", "Female"].includes(gender) ||
-        mobile.length < 10 ||
-        !channelName ||
-        !isValidHttpsUrl(channelLink) ||
-        !isValidHttpsUrl(videoLink1)
+        !email || !fullName || !dob || !["Male", "Female"].includes(gender) ||
+        mobile.length < 10 || !channelName ||
+        !isValidHttpsUrl(channelLink) || !isValidHttpsUrl(videoLink1)
       ) {
         errEl.textContent = "Please fill all required fields and use valid https:// links.";
         return;
@@ -373,45 +368,22 @@
 
       try {
         const regRef = doc(db, "registrations", currentUser.uid);
-
-        const existingSnap = await Promise.race([
-          getDoc(regRef),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Request timed out. Check Firestore Security Rules or network.")), 10000)
-          )
-        ]);
-
-        if (existingSnap.exists()) {
-          localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
-          showDailyLink(currentUser);
-          return;
-        }
-
-        await Promise.race([
-          setDoc(regRef, {
+        const existingSnap = await getDoc(regRef);
+        if (!existingSnap.exists()) {
+          await setDoc(regRef, {
             uid: currentUser.uid,
             authEmail: currentUser.email,
-            email,
-            fullName,
-            dob,
-            gender,
-            mobile,
-            channelName,
-            channelLink,
-            videoLink1,
+            email, fullName, dob, gender, mobile,
+            channelName, channelLink, videoLink1,
             createdAt: serverTimestamp()
-          }),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Request timed out. Check Firestore Security Rules or network.")), 10000)
-          )
-        ]);
-
+          });
+        }
         localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
         showDailyLink(currentUser);
       } catch (err) {
         btn.disabled = false;
         btn.textContent = "Submit";
-        errEl.textContent = err?.message || "Could not submit registration. Please try again.";
+        errEl.textContent = err?.message || "Could not submit registration.";
       }
     });
   </script>
