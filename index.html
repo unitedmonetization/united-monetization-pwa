@@ -134,7 +134,6 @@
       measurementId: "G-26LMMP8N99"
     };
 
-    const ADMIN_EMAIL = "united.monetization@gmail.com";
     const STORAGE_KEY = "um_pwa_registered_v1";
 
     const app = initializeApp(firebaseConfig);
@@ -173,10 +172,9 @@
       }
     }
 
-    function showAuth(msg = "") {
+    function showAuth() {
       hideAll();
       authBox.classList.remove("hidden");
-      document.getElementById("authError").textContent = msg;
     }
 
     function showRegister(user) {
@@ -228,15 +226,11 @@
       );
     }
 
+    // index.html वर कोणताही ईमेल (admin सह) User म्हणूनच हाताळला जातो
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (!user) {
         showAuth();
-        return;
-      }
-
-      if ((user.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-        window.location.replace("./admin.html");
         return;
       }
 
@@ -297,10 +291,6 @@
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
 
-      if (email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-        errEl.textContent = "Admin email ने येथे नवीन अकाउंट बनवता येणार नाही.";
-        return;
-      }
       if (!email || password.length < 6) {
         errEl.textContent = "Valid email आणि किमान 6 अक्षरांचा password टाका.";
         return;
@@ -371,21 +361,3 @@
         const existingSnap = await getDoc(regRef);
         if (!existingSnap.exists()) {
           await setDoc(regRef, {
-            uid: currentUser.uid,
-            authEmail: currentUser.email,
-            email, fullName, dob, gender, mobile,
-            channelName, channelLink, videoLink1,
-            createdAt: serverTimestamp()
-          });
-        }
-        localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
-        showDailyLink(currentUser);
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Submit";
-        errEl.textContent = err?.message || "Could not submit registration.";
-      }
-    });
-  </script>
-</body>
-</html>
