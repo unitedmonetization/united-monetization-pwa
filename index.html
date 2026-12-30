@@ -13,13 +13,45 @@
     label { display: block; font-size: 14px; font-weight: 600; margin-top: 10px; }
     input, select { width: 100%; padding: 11px; margin: 6px 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background: #fff; }
     button, a.btn { display: block; text-align: center; text-decoration: none; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 16px; cursor: pointer; box-sizing: border-box; margin-top: 14px; font-weight: 600; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    .row { display: flex; gap: 10px; }
+    .row button { margin-top: 10px; }
     .hint { font-size: 13px; color: #475569; margin-top: 14px; line-height: 1.5; }
     .error { color: #b91c1c; font-size: 13px; margin-top: 10px; font-weight: 600; word-break: break-word; }
+    .ok { color: #15803d; font-size: 13px; margin-top: 10px; font-weight: 600; }
     .hidden { display: none; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; color: #475569; }
+    .topbar button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; background: #334155; }
   </style>
 </head>
 <body>
+  <!-- 1. Login / Create Account Screen -->
+  <div id="authBox" class="box hidden">
+    <h2>Login / Sign Up</h2>
+    <p class="hint" style="margin-top:0;">Registration फॉर्ममध्ये जाण्यापूर्वी Email आणि Password ने लॉगिन करा.</p>
+    <form id="authForm">
+      <label for="authEmail">Email *</label>
+      <input type="email" id="authEmail" required placeholder="you@example.com" autocomplete="email" />
+
+      <label for="authPassword">Password *</label>
+      <input type="password" id="authPassword" required minlength="6" placeholder="At least 6 characters" autocomplete="current-password" />
+
+      <button type="submit" id="loginBtn">Login</button>
+      <div class="row">
+        <button type="button" id="signupBtn" class="secondary">Create Account</button>
+        <button type="button" id="resetBtn" class="secondary">Forgot Password</button>
+      </div>
+      <div id="authError" class="error"></div>
+      <div id="authStatus" class="ok"></div>
+    </form>
+  </div>
+
+  <!-- 2. Registration Form Screen -->
   <div id="registerBox" class="box hidden">
+    <div class="topbar">
+      <span id="userBadge"></span>
+      <button type="button" class="logoutBtn">Logout</button>
+    </div>
     <h2>United Monetization Registration Form</h2>
     <form id="regForm">
       <label for="email">Email *</label>
@@ -55,7 +87,12 @@
     </form>
   </div>
 
+  <!-- 3. Daily Link Screen -->
   <div id="linkBox" class="box hidden">
+    <div class="topbar">
+      <span id="linkUserBadge"></span>
+      <button type="button" class="logoutBtn">Logout</button>
+    </div>
     <h2 id="linkTitle">Loading today's link...</h2>
     <p id="linkDate" class="hint"></p>
     <a id="openBtn" class="btn" href="#" target="_blank" rel="noopener noreferrer">Open Link</a>
@@ -69,10 +106,19 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
       initializeFirestore,
       collection,
       addDoc,
       doc,
+      getDoc,
       onSnapshot,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -88,7 +134,7 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    // Mobile/GitHub Pages network वर WebChannel अडकल्यास auto-detect fallback वापरतो
+    const auth = getAuth(app);
     const db = initializeFirestore(app, {
       experimentalAutoDetectLongPolling: true
     });
@@ -97,9 +143,13 @@
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
+    const authBox = document.getElementById("authBox");
     const registerBox = document.getElementById("registerBox");
     const linkBox = document.getElementById("linkBox");
     const STORAGE_KEY = "um_pwa_registered_v1";
+
+    let unsubscribeLink = null;
+    let currentUser = null;
 
     function isValidHttpsUrl(raw) {
       try {
@@ -110,11 +160,40 @@
       }
     }
 
-    function showDailyLink() {
+    function showAuth() {
+      if (unsubscribeLink) {
+        unsubscribeLink();
+        unsubscribeLink = null;
+      }
+      registerBox.classList.add("hidden");
+      linkBox.classList.add("hidden");
+      authBox.classList.remove("hidden");
+    }
+
+    function showRegister(user) {
+      if (unsubscribeLink) {
+        unsubscribeLink();
+        unsubscribeLink = null;
+      }
+      authBox.classList.add("hidden");
+      linkBox.classList.add("hidden");
+      registerBox.classList.remove("hidden");
+      document.getElementById("userBadge").textContent = user.email || "";
+      const emailInput = document.getElementById("email");
+      if (!emailInput.value && user.email) {
+        emailInput.value = user.email;
+      }
+    }
+
+    function showDailyLink(user) {
+      authBox.classList.add("hidden");
       registerBox.classList.add("hidden");
       linkBox.classList.remove("hidden");
+      document.getElementById("linkUserBadge").textContent = user.email || "";
 
-      onSnapshot(
+      if (unsubscribeLink) unsubscribeLink();
+
+      unsubscribeLink = onSnapshot(
         doc(db, "daily_links", "current"),
         (snap) => {
           const titleEl = document.getElementById("linkTitle");
@@ -150,14 +229,119 @@
       );
     }
 
-    if (localStorage.getItem(STORAGE_KEY) === "true") {
-      showDailyLink();
-    } else {
-      registerBox.classList.remove("hidden");
-    }
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (!user) {
+        showAuth();
+        return;
+      }
 
+      // Per-user registration check (fallback to localStorage)
+      const userFlagKey = `${STORAGE_KEY}_${user.uid}`;
+      let isRegistered = localStorage.getItem(userFlagKey) === "true";
+
+      if (!isRegistered) {
+        try {
+          const regSnap = await getDoc(doc(db, "registrations", user.uid));
+          if (regSnap.exists()) {
+            isRegistered = true;
+            localStorage.setItem(userFlagKey, "true");
+          }
+        } catch {
+          // Rules/network error: allow form to open so user isn't stuck
+        }
+      }
+
+      if (isRegistered) {
+        showDailyLink(user);
+      } else {
+        showRegister(user);
+      }
+    });
+
+    // Login
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("authError");
+      const okEl = document.getElementById("authStatus");
+      errEl.textContent = "";
+      okEl.textContent = "";
+
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const loginBtn = document.getElementById("loginBtn");
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Logging in...";
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errEl.textContent = err?.message || "Login failed.";
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Login";
+      }
+    });
+
+    // Create Account
+    document.getElementById("signupBtn").addEventListener("click", async () => {
+      const errEl = document.getElementById("authError");
+      const okEl = document.getElementById("authStatus");
+      errEl.textContent = "";
+      okEl.textContent = "";
+
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+
+      if (!email || password.length < 6) {
+        errEl.textContent = "Valid email आणि किमान 6 अक्षरांचा password टाका.";
+        return;
+      }
+
+      try {
+        await createUserWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errEl.textContent = err?.message || "Account creation failed.";
+      }
+    });
+
+    // Forgot Password
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      const errEl = document.getElementById("authError");
+      const okEl = document.getElementById("authStatus");
+      errEl.textContent = "";
+      okEl.textContent = "";
+
+      const email = document.getElementById("authEmail").value.trim();
+      if (!email) {
+        errEl.textContent = "Password reset साठी आधी Email टाका.";
+        return;
+      }
+
+      try {
+        await sendPasswordResetEmail(auth, email);
+        okEl.textContent = "Password reset लिंक ईमेलवर पाठवली आहे.";
+      } catch (err) {
+        errEl.textContent = err?.message || "Reset email পাঠवता आला नाही.";
+      }
+    });
+
+    // Logout
+    document.querySelectorAll(".logoutBtn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await signOut(auth);
+      });
+    });
+
+    // Registration submit
     document.getElementById("regForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!currentUser) {
+        showAuth();
+        return;
+      }
+
       const btn = document.getElementById("submitBtn");
       const errEl = document.getElementById("regError");
       errEl.textContent = "";
@@ -191,6 +375,8 @@
       try {
         await Promise.race([
           addDoc(collection(db, "registrations"), {
+            uid: currentUser.uid,
+            authEmail: currentUser.email,
             email,
             fullName,
             dob,
@@ -206,8 +392,8 @@
           )
         ]);
 
-        localStorage.setItem(STORAGE_KEY, "true");
-        showDailyLink();
+        localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
+        showDailyLink(currentUser);
       } catch (err) {
         btn.disabled = false;
         btn.textContent = "Submit";
