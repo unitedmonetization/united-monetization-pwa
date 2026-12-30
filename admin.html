@@ -3,94 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>United Monetization - Admin</title>
+  <title>United Monetization Admin</title>
+  <meta name="theme-color" content="#0f172a" />
   <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 440px;
-      margin: 36px auto;
-      padding: 16px;
-      background: #f8fafc;
-      color: #0f172a;
-    }
-    .box {
-      background: #fff;
-      padding: 22px;
-      border-radius: 14px;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
-    }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+    .box { max-width: 760px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
+    .auth-box { max-width: 440px; }
     h2, h3 { margin-top: 0; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
-    input, button {
-      width: 100%;
-      padding: 12px;
-      margin: 6px 0 8px;
-      box-sizing: border-box;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      font-size: 15px;
-    }
-    button { background: #0f172a; color: #fff; border: 0; cursor: pointer; font-weight: 600; }
-    button.secondary { background: #475569; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-top: 10px; }
+    input { width: 100%; padding: 11px; margin: 6px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+    button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; }
+    .topbar button { width: auto; margin: 0; padding: 7px 12px; background: #334155; }
+    .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; }
     .hidden { display: none; }
-    .msg { color: #15803d; font-weight: 600; margin-top: 10px; font-size: 14px; word-break: break-word; }
-    .err { color: #b91c1c; font-weight: 600; margin-top: 10px; font-size: 14px; word-break: break-word; }
-    .meta { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #f1f5f9; }
+    .table-wrap { overflow-x: auto; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>Admin Panel</h2>
+  <div id="loadingBox" class="box auth-box">
+    <h2>Checking admin access...</h2>
+  </div>
 
-    <div id="loginBox">
-      <label for="email">Admin Email</label>
-      <input
-        type="email"
-        id="email"
-        value="united.monetization@gmail.com"
-        placeholder="Admin Email"
-      />
+  <div id="adminLoginBox" class="box auth-box hidden">
+    <h2>Admin Login</h2>
+    <form id="adminLoginForm">
+      <label for="email">Admin Email *</label>
+      <input type="email" id="email" required value="united.monetization@gmail.com" autocomplete="email" />
 
-      <label for="password">Password</label>
-      <input type="password" id="password" placeholder="Enter password" />
+      <label for="password">Password *</label>
+      <input type="password" id="password" required autocomplete="current-password" />
 
-      <button id="loginBtn" type="button">Login</button>
+      <button type="submit" id="loginBtn">Login to Admin Panel</button>
+      <div id="loginErr" class="error"></div>
+    </form>
+  </div>
+
+  <div id="panelBox" class="box hidden">
+    <div class="topbar">
+      <span id="adminBadge"></span>
+      <button type="button" id="logoutBtn">Logout</button>
     </div>
 
-    <div id="panelBox" class="hidden">
-      <h3>Update Today's Link</h3>
-      <div id="activeUser" class="meta"></div>
+    <h2>Update Daily Link</h2>
+    <form id="linkForm">
+      <label for="title">Title *</label>
+      <input type="text" id="title" required placeholder="Today's Update" />
 
-      <label for="title">Title</label>
-      <input type="text" id="title" placeholder="e.g., Today's Live Session" />
+      <label for="date">Date *</label>
+      <input type="date" id="date" required />
 
-      <label for="date">Date</label>
-      <input type="date" id="date" />
+      <label for="url">HTTPS Link *</label>
+      <input type="url" id="url" required placeholder="https://..." />
 
-      <label for="url">Link (https:// only)</label>
-      <input type="url" id="url" placeholder="https://example.com" />
+      <button type="submit" id="saveBtn">Save Daily Link</button>
+      <div id="saveMsg" class="ok"></div>
+      <div id="saveErr" class="error"></div>
+    </form>
 
-      <button id="saveBtn" type="button">Save Link</button>
-      <button id="logoutBtn" class="secondary" type="button">Logout</button>
+    <hr style="margin:24px 0; border:0; border-top:1px solid #e2e8f0;" />
+
+    <h3>Registrations (<span id="regCount">0</span>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Full Name</th>
+            <th>Email</th>
+            <th>Mobile</th>
+            <th>Channel</th>
+            <th>Channel Link</th>
+          </tr>
+        </thead>
+        <tbody id="regRows"></tbody>
+      </table>
     </div>
-
-    <div id="msg" class="msg"></div>
-    <div id="err" class="err"></div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       getAuth,
+      onAuthStateChanged,
       signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
+      signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       initializeFirestore,
       doc,
       getDoc,
       setDoc,
+      collection,
+      getDocs,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -104,21 +112,15 @@
       measurementId: "G-26LMMP8N99"
     };
 
+    const ADMIN_EMAIL = "united.monetization@gmail.com";
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true
-    });
+    const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
-    const loginBox = document.getElementById("loginBox");
+    const loadingBox = document.getElementById("loadingBox");
+    const adminLoginBox = document.getElementById("adminLoginBox");
     const panelBox = document.getElementById("panelBox");
-    const activeUser = document.getElementById("activeUser");
-    const msgEl = document.getElementById("msg");
-    const errEl = document.getElementById("err");
-
-    const titleInput = document.getElementById("title");
-    const dateInput = document.getElementById("date");
-    const urlInput = document.getElementById("url");
 
     function isValidHttpsUrl(raw) {
       try {
@@ -129,24 +131,143 @@
       }
     }
 
-    function clearMessages() {
+    function showLogin(errText = "") {
+      loadingBox.classList.add("hidden");
+      panelBox.classList.add("hidden");
+      adminLoginBox.classList.remove("hidden");
+      document.getElementById("loginErr").textContent = errText;
+    }
+
+    async function loadAdminData(user) {
+      loadingBox.classList.add("hidden");
+      adminLoginBox.classList.add("hidden");
+      panelBox.classList.remove("hidden");
+      document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
+
+      const linkSnap = await getDoc(doc(db, "daily_links", "current"));
+      if (linkSnap.exists()) {
+        const d = linkSnap.data();
+        document.getElementById("title").value = d.title || "";
+        document.getElementById("date").value = d.date || "";
+        document.getElementById("url").value = d.url || "";
+      }
+
+      const regSnap = await getDocs(collection(db, "registrations"));
+      const tbody = document.getElementById("regRows");
+      tbody.innerHTML = "";
+      document.getElementById("regCount").textContent = String(regSnap.size);
+
+      regSnap.forEach((docSnap) => {
+        const r = docSnap.data();
+        const tr = document.createElement("tr");
+        const cells = [
+          r.fullName || "",
+          r.email || r.authEmail || "",
+          r.mobile || "",
+          r.channelName || "",
+          r.channelLink || ""
+        ];
+        cells.forEach((val, idx) => {
+          const td = document.createElement("td");
+          if (idx === 4 && isValidHttpsUrl(val)) {
+            const a = document.createElement("a");
+            a.href = val;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.textContent = "Open";
+            td.appendChild(a);
+          } else {
+            td.textContent = val;
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        showLogin();
+        return;
+      }
+
+      const isAdminEmail = (user.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      if (!isAdminEmail) {
+        await signOut(auth);
+        showLogin("हा अकाउंट Admin नाही.");
+        return;
+      }
+
+      try {
+        const adminSnap = await getDoc(doc(db, "admins", user.uid));
+        if (!adminSnap.exists() || adminSnap.data()?.role !== "admin") {
+          await signOut(auth);
+          showLogin("Firestore मध्ये admins/" + user.uid + " (role: \"admin\") सेट करा.");
+          return;
+        }
+        await loadAdminData(user);
+      } catch (err) {
+        showLogin(err?.message || "Admin verification failed.");
+      }
+    });
+
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const btn = document.getElementById("loginBtn");
+      document.getElementById("loginErr").textContent = "";
+
+      if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        document.getElementById("loginErr").textContent = "फक्त " + ADMIN_EMAIL + " वापरता येईल.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Logging in...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        document.getElementById("loginErr").textContent = err?.message || "Login failed.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Login to Admin Panel";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    document.getElementById("linkForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msgEl = document.getElementById("saveMsg");
+      const errEl = document.getElementById("saveErr");
       msgEl.textContent = "";
       errEl.textContent = "";
-    }
 
-    async function loadCurrentLink() {
-      try {
-        const snap = await getDoc(doc(db, "daily_links", "current"));
-        if (snap.exists()) {
-          const data = snap.data();
-          titleInput.value = data.title || "";
-          dateInput.value = data.date || "";
-          urlInput.value = data.url || "";
-        }
-      } catch (e) {
-        errEl.textContent = e?.message || "Could not load existing link.";
+      const title = document.getElementById("title").value.trim();
+      const date = document.getElementById("date").value;
+      const url = document.getElementById("url").value.trim();
+
+      if (!title || !date || !isValidHttpsUrl(url)) {
+        errEl.textContent = "Title, Date आणि valid https:// लिंक टाका.";
+        return;
       }
-    }
 
-    on
-    
+      try {
+        await setDoc(doc(db, "daily_links", "current"), {
+          title,
+          date,
+          url,
+          updatedBy: auth.currentUser.uid,
+          updatedAt: serverTimestamp()
+        });
+        msgEl.textContent = "Daily link saved!";
+      } catch (err) {
+        errEl.textContent = err?.message || "Save failed.";
+      }
+    });
+  </script>
+</body>
+</html>
