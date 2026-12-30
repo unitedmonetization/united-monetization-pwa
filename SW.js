@@ -1,4 +1,4 @@
-const CACHE_NAME = "um-pwa-v2";
+const CACHE_NAME = "um-pwa-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
