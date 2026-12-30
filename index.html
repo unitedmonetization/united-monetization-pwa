@@ -361,3 +361,21 @@
         const existingSnap = await getDoc(regRef);
         if (!existingSnap.exists()) {
           await setDoc(regRef, {
+            uid: currentUser.uid,
+            authEmail: currentUser.email,
+            email, fullName, dob, gender, mobile,
+            channelName, channelLink, videoLink1,
+            createdAt: serverTimestamp()
+          });
+        }
+        localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
+        showDailyLink(currentUser);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Submit";
+        errEl.textContent = err?.message || "Could not submit registration.";
+      }
+    });
+  </script>
+</body>
+</html>
