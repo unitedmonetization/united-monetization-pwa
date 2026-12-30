@@ -15,7 +15,7 @@
     button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; }
     .topbar button { width: auto; margin: 0; padding: 7px 12px; background: #334155; }
-    .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
     .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; }
     .hidden { display: none; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
@@ -94,6 +94,8 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
       doc,
       getDoc,
       setDoc,
@@ -116,7 +118,12 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+    const db = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager()
+      }),
+      experimentalForceLongPolling: true
+    });
 
     const loadingBox = document.getElementById("loadingBox");
     const adminLoginBox = document.getElementById("adminLoginBox");
@@ -144,45 +151,53 @@
       panelBox.classList.remove("hidden");
       document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
 
-      const linkSnap = await getDoc(doc(db, "daily_links", "current"));
-      if (linkSnap.exists()) {
-        const d = linkSnap.data();
-        document.getElementById("title").value = d.title || "";
-        document.getElementById("date").value = d.date || "";
-        document.getElementById("url").value = d.url || "";
+      try {
+        const linkSnap = await getDoc(doc(db, "daily_links", "current"));
+        if (linkSnap.exists()) {
+          const d = linkSnap.data();
+          document.getElementById("title").value = d.title || "";
+          document.getElementById("date").value = d.date || "";
+          document.getElementById("url").value = d.url || "";
+        }
+      } catch (err) {
+        document.getElementById("saveErr").textContent = `${err?.code || "error"}: ${err?.message || ""}`;
       }
 
-      const regSnap = await getDocs(collection(db, "registrations"));
-      const tbody = document.getElementById("regRows");
-      tbody.innerHTML = "";
-      document.getElementById("regCount").textContent = String(regSnap.size);
+      try {
+        const regSnap = await getDocs(collection(db, "registrations"));
+        const tbody = document.getElementById("regRows");
+        tbody.innerHTML = "";
+        document.getElementById("regCount").textContent = String(regSnap.size);
 
-      regSnap.forEach((docSnap) => {
-        const r = docSnap.data();
-        const tr = document.createElement("tr");
-        const cells = [
-          r.fullName || "",
-          r.email || r.authEmail || "",
-          r.mobile || "",
-          r.channelName || "",
-          r.channelLink || ""
-        ];
-        cells.forEach((val, idx) => {
-          const td = document.createElement("td");
-          if (idx === 4 && isValidHttpsUrl(val)) {
-            const a = document.createElement("a");
-            a.href = val;
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-            a.textContent = "Open";
-            td.appendChild(a);
-          } else {
-            td.textContent = val;
-          }
-          tr.appendChild(td);
+        regSnap.forEach((docSnap) => {
+          const r = docSnap.data();
+          const tr = document.createElement("tr");
+          const cells = [
+            r.fullName || "",
+            r.email || r.authEmail || "",
+            r.mobile || "",
+            r.channelName || "",
+            r.channelLink || ""
+          ];
+          cells.forEach((val, idx) => {
+            const td = document.createElement("td");
+            if (idx === 4 && isValidHttpsUrl(val)) {
+              const a = document.createElement("a");
+              a.href = val;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.textContent = "Open";
+              td.appendChild(a);
+            } else {
+              td.textContent = val;
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
         });
-        tbody.appendChild(tr);
-      });
+      } catch (err) {
+        document.getElementById("saveErr").textContent = `${err?.code || "error"}: ${err?.message || ""}`;
+      }
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -207,7 +222,7 @@
         }
         await loadAdminData(user);
       } catch (err) {
-        showLogin(err?.message || "Admin verification failed.");
+        showLogin(`${err?.code || "error"}: ${err?.message || "Admin verification failed."}`);
       }
     });
 
@@ -228,7 +243,7 @@
       try {
         await signInWithEmailAndPassword(auth, email, password);
       } catch (err) {
-        document.getElementById("loginErr").textContent = err?.message || "Login failed.";
+        document.getElementById("loginErr").textContent = `${err?.code || "error"}: ${err?.message || "Login failed."}`;
       } finally {
         btn.disabled = false;
         btn.textContent = "Login to Admin Panel";
@@ -265,7 +280,7 @@
         });
         msgEl.textContent = "Daily link saved!";
       } catch (err) {
-        errEl.textContent = err?.message || "Save failed.";
+        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Save failed."}`;
       }
     });
   </script>
