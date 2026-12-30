@@ -202,7 +202,7 @@
         const adminSnap = await getDoc(doc(db, "admins", user.uid));
         if (!adminSnap.exists() || adminSnap.data()?.role !== "admin") {
           await signOut(auth);
-          showLogin("Firestore मध्ये admins/" + user.uid + " (role: \"admin\") सेट करा.");
+          showLogin('Firestore मध्ये admins/' + user.uid + ' (role: "admin") सेट करा.');
           return;
         }
         await loadAdminData(user);
