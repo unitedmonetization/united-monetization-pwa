@@ -115,10 +115,9 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
       initializeFirestore,
-      collection,
-      addDoc,
       doc,
       getDoc,
+      setDoc,
       onSnapshot,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -135,6 +134,7 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    // Mobile/GitHub Pages network वर WebChannel अडकल्यास auto-detect fallback वापरतो
     const db = initializeFirestore(app, {
       experimentalAutoDetectLongPolling: true
     });
@@ -236,7 +236,6 @@
         return;
       }
 
-      // Per-user registration check (fallback to localStorage)
       const userFlagKey = `${STORAGE_KEY}_${user.uid}`;
       let isRegistered = localStorage.getItem(userFlagKey) === "true";
 
@@ -323,7 +322,7 @@
         await sendPasswordResetEmail(auth, email);
         okEl.textContent = "Password reset लिंक ईमेलवर पाठवली आहे.";
       } catch (err) {
-        errEl.textContent = err?.message || "Reset email পাঠवता आला नाही.";
+        errEl.textContent = err?.message || "Reset email पाठवता आला नाही.";
       }
     });
 
@@ -334,7 +333,7 @@
       });
     });
 
-    // Registration submit
+    // Registration submit (One-time per user using setDoc with uid)
     document.getElementById("regForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!currentUser) {
@@ -373,8 +372,23 @@
       btn.textContent = "Saving...";
 
       try {
+        const regRef = doc(db, "registrations", currentUser.uid);
+
+        const existingSnap = await Promise.race([
+          getDoc(regRef),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Request timed out. Check Firestore Security Rules or network.")), 10000)
+          )
+        ]);
+
+        if (existingSnap.exists()) {
+          localStorage.setItem(`${STORAGE_KEY}_${currentUser.uid}`, "true");
+          showDailyLink(currentUser);
+          return;
+        }
+
         await Promise.race([
-          addDoc(collection(db, "registrations"), {
+          setDoc(regRef, {
             uid: currentUser.uid,
             authEmail: currentUser.email,
             email,
