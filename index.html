@@ -3,101 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>United Monetization Registration</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
-    .box { max-width: 460px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
-    h2 { margin-top: 0; font-size: 20px; }
-    label { display: block; font-size: 14px; font-weight: 600; margin-top: 10px; }
-    input, select { width: 100%; padding: 11px; margin: 6px 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background: #fff; }
-    button { display: block; text-align: center; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 16px; cursor: pointer; box-sizing: border-box; margin-top: 14px; font-weight: 600; }
-    button.secondary { background: #e2e8f0; color: #0f172a; }
-    .row { display: flex; gap: 10px; }
-    .row button { margin-top: 10px; }
-    .hint { font-size: 13px; color: #475569; margin-top: 14px; line-height: 1.5; }
-    .error { color: #b91c1c; font-size: 13px; margin-top: 10px; font-weight: 600; word-break: break-word; }
-    .ok { color: #15803d; font-size: 13px; margin-top: 10px; font-weight: 600; }
-    .hidden { display: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; color: #475569; }
-    .topbar button { width: auto; margin: 0; padding: 6px 10px; font-size: 12px; background: #334155; }
-  </style>
+  <title>User Name</title>
 </head>
 <body>
-  <div id="loadingBox" class="box">
-    <h2>Checking session...</h2>
-    <p class="hint">Please wait...</p>
+  <div id="authBox">
+    <h3>User Login / Register</h3>
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="password" id="password" placeholder="Password" required />
+    <button id="loginBtn" type="button">Login</button>
+    <button id="signupBtn" type="button">Sign Up</button>
+    <p id="authMsg"></p>
   </div>
 
-  <div id="authBox" class="box hidden">
-    <h2>Login / Sign Up</h2>
-    <p class="hint" style="margin-top:0;">Registration फॉर्मसाठी Email आणि Password ने लॉगिन करा.</p>
-    <form id="authForm">
-      <label for="authEmail">Email *</label>
-      <input type="email" id="authEmail" required placeholder="you@example.com" autocomplete="email" />
-
-      <label for="authPassword">Password *</label>
-      <input type="password" id="authPassword" required minlength="6" placeholder="At least 6 characters" autocomplete="current-password" />
-
-      <button type="submit" id="loginBtn">Login</button>
-      <div class="row">
-        <button type="button" id="signupBtn" class="secondary">Create Account</button>
-        <button type="button" id="resetBtn" class="secondary">Forgot Password</button>
-      </div>
-      <div id="authError" class="error"></div>
-      <div id="authStatus" class="ok"></div>
-    </form>
-  </div>
-
-  <div id="registerBox" class="box hidden">
-    <div class="topbar">
-      <span id="userBadge"></span>
-      <button type="button" id="logoutRegBtn">Logout</button>
-    </div>
-    <h2>United Monetization Registration Form</h2>
-    <form id="regForm">
-      <label for="email">Email *</label>
-      <input type="email" id="email" required placeholder="you@example.com" />
-
-      <label for="fullName">Full Name *</label>
-      <input type="text" id="fullName" required placeholder="Your full name" />
-
-      <label for="dob">Date of Birth *</label>
-      <input type="date" id="dob" required />
-
-      <label for="gender">Gender *</label>
-      <select id="gender" required>
-        <option value="">Select Gender</option>
-        <option value="Male">Male</option>
-        <option value="Female">Female</option>
-      </select>
-
-      <label for="mobile">Mobile Number *</label>
-      <input type="tel" id="mobile" required minlength="10" placeholder="10-digit mobile number" />
-
-      <label for="channelName">YouTube Channel Name *</label>
-      <input type="text" id="channelName" required placeholder="Your channel name" />
-
-      <label for="channelLink">YouTube Channel Link *</label>
-      <input type="url" id="channelLink" required placeholder="https://youtube.com/@..." />
-
-      <label for="videoLink1">Video Link 1 *</label>
-      <input type="url" id="videoLink1" required placeholder="https://youtu.be/..." />
-
-      <button type="submit" id="submitBtn">Submit</button>
-      <div id="regError" class="error"></div>
-    </form>
-  </div>
-
-  <div id="doneBox" class="box hidden">
-    <div class="topbar">
-      <span id="doneUserBadge"></span>
-      <button type="button" id="logoutDoneBtn">Logout</button>
-    </div>
-    <h2>Registration Complete</h2>
-    <p class="ok">तुमची United Monetization नोंदणी यशस्वी झाली आहे.</p>
-    <p id="doneChannel" class="hint"></p>
+  <div id="nameBox" style="display:none;">
+    <p id="userLabel"></p>
+    <input type="text" id="nameInput" placeholder="Enter your name" required />
+    <button id="saveNameBtn" type="button">Save Name</button>
+    <button id="logoutBtn" type="button">Logout</button>
+    <p id="nameMsg"></p>
   </div>
 
   <script type="module">
@@ -107,18 +30,8 @@
       onAuthStateChanged,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
-      sendPasswordResetEmail,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      initializeFirestore,
-      persistentLocalCache,
-      persistentMultipleTabManager,
-      doc,
-      getDoc,
-      setDoc,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
@@ -130,196 +43,78 @@
       measurementId: "G-26LMMP8N99"
     };
 
+    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-      experimentalForceLongPolling: true
-    });
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
-
-    const loadingBox = document.getElementById("loadingBox");
     const authBox = document.getElementById("authBox");
-    const registerBox = document.getElementById("registerBox");
-    const doneBox = document.getElementById("doneBox");
+    const nameBox = document.getElementById("nameBox");
+    const authMsg = document.getElementById("authMsg");
+    const nameMsg = document.getElementById("nameMsg");
+    const nameInput = document.getElementById("nameInput");
 
-    let currentUser = null;
-
-    function showOnly(box) {
-      [loadingBox, authBox, registerBox, doneBox].forEach((b) => b.classList.add("hidden"));
-      box.classList.remove("hidden");
+    async function restName(method, uid, user, body = null) {
+      const token = await user.getIdToken();
+      const opts = {
+        method,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(`${REST_BASE}/names/${encodeURIComponent(uid)}`, opts);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
     }
 
-    function isValidHttpsUrl(raw) {
+    document.getElementById("loginBtn").onclick = async () => {
+      authMsg.textContent = "";
       try {
-        const parsed = new URL(String(raw || "").trim());
-        return parsed.protocol === "https:" && Boolean(parsed.hostname);
-      } catch {
-        return false;
+        await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+      } catch (e) {
+        authMsg.textContent = e.message;
       }
-    }
+    };
 
-    function showDone(user, channelName = "") {
-      showOnly(doneBox);
-      document.getElementById("doneUserBadge").textContent = user.email || "";
-      document.getElementById("doneChannel").textContent = channelName
-        ? `Channel: ${channelName}`
-        : "ही नोंदणी एकदाच ग्राह्य धरली जाईल.";
-    }
+    document.getElementById("signupBtn").onclick = async () => {
+      authMsg.textContent = "";
+      try {
+        await createUserWithEmailAndPassword(auth, email.value.trim(), password.value);
+      } catch (e) {
+        authMsg.textContent = e.message;
+      }
+    };
 
-    function showRegister(user, note = "") {
-      showOnly(registerBox);
-      document.getElementById("userBadge").textContent = user.email || "";
-      document.getElementById("regError").textContent = note;
-      const emailEl = document.getElementById("email");
-      if (!emailEl.value && user.email) emailEl.value = user.email;
-    }
+    document.getElementById("saveNameBtn").onclick = async () => {
+      const user = auth.currentUser;
+      const val = nameInput.value.trim();
+      if (!user || !val) return;
+      nameMsg.textContent = "";
+      try {
+        await restName("PATCH", user.uid, user, {
+          fields: {
+            email: { stringValue: user.email || "" },
+            name: { stringValue: val }
+          }
+        });
+        nameMsg.textContent = "Saved.";
+      } catch (e) {
+        nameMsg.textContent = e.message;
+      }
+    };
+
+    document.getElementById("logoutBtn").onclick = () => signOut(auth);
 
     onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
       if (!user) {
-        showOnly(authBox);
+        authBox.style.display = "block";
+        nameBox.style.display = "none";
         return;
       }
-      showOnly(loadingBox);
-
-      const flagKey = `um_reg_done_${user.uid}`;
-      try {
-        const snap = await getDoc(doc(db, "registrations", user.uid));
-        if (snap.exists()) {
-          localStorage.setItem(flagKey, "true");
-          showDone(user, snap.data()?.channelName || "");
-          return;
-        }
-      } catch (err) {
-        if (localStorage.getItem(flagKey) === "true") {
-          showDone(user);
-          return;
-        }
-        showRegister(user, `${err?.code || "error"}: ${err?.message || ""}`);
-        return;
-      }
-
-      showRegister(user);
-    });
-
-    document.getElementById("authForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const errEl = document.getElementById("authError");
-      const okEl = document.getElementById("authStatus");
-      errEl.textContent = "";
-      okEl.textContent = "";
-
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const btn = document.getElementById("loginBtn");
-      btn.disabled = true;
-      btn.textContent = "Logging in...";
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-      } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Login failed."}`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Login";
-      }
-    });
-
-    document.getElementById("signupBtn").addEventListener("click", async () => {
-      const errEl = document.getElementById("authError");
-      const okEl = document.getElementById("authStatus");
-      errEl.textContent = "";
-      okEl.textContent = "";
-
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      if (!email || password.length < 6) {
-        errEl.textContent = "Valid email आणि किमान 6 अक्षरांचा password टाका.";
-        return;
-      }
-      try {
-        await createUserWithEmailAndPassword(auth, email, password);
-      } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Sign up failed."}`;
-      }
-    });
-
-    document.getElementById("resetBtn").addEventListener("click", async () => {
-      const errEl = document.getElementById("authError");
-      const okEl = document.getElementById("authStatus");
-      errEl.textContent = "";
-      okEl.textContent = "";
-
-      const email = document.getElementById("authEmail").value.trim();
-      if (!email) {
-        errEl.textContent = "Password reset साठी आधी Email टाका.";
-        return;
-      }
-      try {
-        await sendPasswordResetEmail(auth, email);
-        okEl.textContent = "Password reset लिंक ईमेलवर पाठवली आहे.";
-      } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Reset failed."}`;
-      }
-    });
-
-    document.getElementById("logoutRegBtn").addEventListener("click", () => signOut(auth));
-    document.getElementById("logoutDoneBtn").addEventListener("click", () => signOut(auth));
-
-    document.getElementById("regForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentUser) return showOnly(authBox);
-
-      const btn = document.getElementById("submitBtn");
-      const errEl = document.getElementById("regError");
-      errEl.textContent = "";
-
-      const email = document.getElementById("email").value.trim();
-      const fullName = document.getElementById("fullName").value.trim();
-      const dob = document.getElementById("dob").value;
-      const gender = document.getElementById("gender").value;
-      const mobile = document.getElementById("mobile").value.replace(/\D/g, "");
-      const channelName = document.getElementById("channelName").value.trim();
-      const channelLink = document.getElementById("channelLink").value.trim();
-      const videoLink1 = document.getElementById("videoLink1").value.trim();
-
-      if (
-        !email || !fullName || !dob || !["Male", "Female"].includes(gender) ||
-        mobile.length < 10 || !channelName ||
-        !isValidHttpsUrl(channelLink) || !isValidHttpsUrl(videoLink1)
-      ) {
-        errEl.textContent = "Please fill all required fields and use valid https:// links.";
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "Saving...";
-
-      try {
-        const regRef = doc(db, "registrations", currentUser.uid);
-        await setDoc(regRef, {
-          uid: currentUser.uid,
-          authEmail: currentUser.email,
-          email,
-          fullName,
-          dob,
-          gender,
-          mobile,
-          channelName,
-          channelLink,
-          videoLink1,
-          createdAt: serverTimestamp()
-        });
-        localStorage.setItem(`um_reg_done_${currentUser.uid}`, "true");
-        showDone(currentUser, channelName);
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Submit";
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Could not submit."}`;
-      }
+      authBox.style.display = "none";
+      nameBox.style.display = "block";
+      document.getElementById("userLabel").textContent = user.email;
+      const docData = await restName("GET", user.uid, user);
+      nameInput.value = docData?.fields?.name?.stringValue || "";
     });
   </script>
 </body>
