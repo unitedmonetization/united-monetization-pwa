@@ -37,13 +37,13 @@
       apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
       authDomain: "united-monetization-um.firebaseapp.com",
       projectId: "united-monetization-um",
+      databaseURL: "https://united-monetization-um-default-rtdb.asia-southeast1.firebasedatabase.app",
       storageBucket: "united-monetization-um.firebasestorage.app",
       messagingSenderId: "575314953669",
       appId: "1:575314953669:web:01c59334bca834f2abf7ac",
       measurementId: "G-26LMMP8N99"
     };
 
-    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
@@ -53,16 +53,13 @@
     const nameMsg = document.getElementById("nameMsg");
     const nameInput = document.getElementById("nameInput");
 
-    async function restName(method, uid, user, body = null) {
+    async function rtdbReq(method, path, user, body = null) {
       const token = await user.getIdToken();
-      const opts = {
-        method,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
-      };
-      if (body) opts.body = JSON.stringify(body);
-      const res = await fetch(`${REST_BASE}/names/${encodeURIComponent(uid)}`, opts);
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(await res.text());
+      const url = `${firebaseConfig.databaseURL}/${path}.json?auth=${encodeURIComponent(token)}`;
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
       return res.json();
     }
 
@@ -90,11 +87,9 @@
       if (!user || !val) return;
       nameMsg.textContent = "";
       try {
-        await restName("PATCH", user.uid, user, {
-          fields: {
-            email: { stringValue: user.email || "" },
-            name: { stringValue: val }
-          }
+        await rtdbReq("PUT", `names/${encodeURIComponent(user.uid)}`, user, {
+          email: user.email || "",
+          name: val
         });
         nameMsg.textContent = "Saved.";
       } catch (e) {
@@ -113,8 +108,12 @@
       authBox.style.display = "none";
       nameBox.style.display = "block";
       document.getElementById("userLabel").textContent = user.email;
-      const docData = await restName("GET", user.uid, user);
-      nameInput.value = docData?.fields?.name?.stringValue || "";
+      try {
+        const data = await rtdbReq("GET", `names/${encodeURIComponent(user.uid)}`, user);
+        nameInput.value = data?.name || "";
+      } catch (e) {
+        nameMsg.textContent = e.message;
+      }
     });
   </script>
 </body>
