@@ -134,18 +134,6 @@
       signInWithEmailAndPassword,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      initializeFirestore,
-      persistentLocalCache,
-      persistentMultipleTabManager,
-      collection,
-      getDocs,
-      doc,
-      getDoc,
-      updateDoc,
-      deleteDoc,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
@@ -158,13 +146,11 @@
     };
 
     const ADMIN_EMAIL = "united.monetization@gmail.com";
+    const PROJECT_ID = firebaseConfig.projectId;
+    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-      experimentalForceLongPolling: true
-    });
 
     const loadingBox = document.getElementById("loadingBox");
     const loadingStatus = document.getElementById("loadingStatus");
@@ -201,32 +187,71 @@
       document.getElementById("loginStatus").textContent = statusText;
     }
 
+    function parseRestFields(fields = {}) {
+      const out = {};
+      for (const [k, v] of Object.entries(fields)) {
+        if ("stringValue" in v) out[k] = v.stringValue;
+        else if ("integerValue" in v) out[k] = Number(v.integerValue);
+        else if ("booleanValue" in v) out[k] = v.booleanValue;
+      }
+      return out;
+    }
+
+    function toRestFields(obj) {
+      const fields = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (v === undefined || v === null) continue;
+        fields[k] = { stringValue: String(v) };
+      }
+      return fields;
+    }
+
+    async function restRequest(method, path, user, body = null) {
+      const token = await withTimeout(user.getIdToken(), 10000, "ID token");
+      const opts = {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      };
+      if (body !== null) opts.body = JSON.stringify(body);
+
+      const res = await withTimeout(fetch(`${REST_BASE}/${path}`, opts), 15000, `REST ${method}`);
+      if (res.status === 404) return null;
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`REST ${res.status}: ${txt}`);
+      }
+      const text = await res.text();
+      return text ? JSON.parse(text) : {};
+    }
+
     async function loadRegistrations() {
+      if (!currentAdmin) return;
       const errEl = document.getElementById("panelErr");
       errEl.textContent = "";
 
-      const snap = await withTimeout(
-        getDocs(collection(db, "registrations")),
-        15000,
-        "Loading registrations"
-      );
+      const data = await restRequest("GET", "registrations?pageSize=200", currentAdmin);
+      const docs = Array.isArray(data?.documents) ? data.documents : [];
 
       const tbody = document.getElementById("regRows");
       tbody.innerHTML = "";
       recordsMap.clear();
-      document.getElementById("regCount").textContent = String(snap.size);
+      document.getElementById("regCount").textContent = String(docs.length);
 
-      snap.forEach((docSnap) => {
-        const data = docSnap.data();
-        recordsMap.set(docSnap.id, data);
+      for (const docObj of docs) {
+        const id = docObj.name.split("/").pop();
+        const record = parseRestFields(docObj.fields);
+        recordsMap.set(id, record);
 
         const tr = document.createElement("tr");
 
         const values = [
-          data.fullName || "",
-          data.email || data.authEmail || "",
-          data.mobile || "",
-          data.channelName || ""
+          record.fullName || "",
+          record.email || record.authEmail || "",
+          record.mobile || "",
+          record.channelName || ""
         ];
         values.forEach((v) => {
           const td = document.createElement("td");
@@ -235,9 +260,9 @@
         });
 
         const linkTd = document.createElement("td");
-        if (isValidHttpsUrl(data.channelLink)) {
+        if (isValidHttpsUrl(record.channelLink)) {
           const a = document.createElement("a");
-          a.href = data.channelLink;
+          a.href = record.channelLink;
           a.target = "_blank";
           a.rel = "noopener noreferrer";
           a.textContent = "Open";
@@ -253,20 +278,20 @@
         editBtn.type = "button";
         editBtn.className = "secondary";
         editBtn.textContent = "Edit";
-        editBtn.addEventListener("click", () => openEditModal(docSnap.id));
+        editBtn.addEventListener("click", () => openEditModal(id));
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "danger";
         delBtn.textContent = "Delete";
-        delBtn.addEventListener("click", () => deleteRegistration(docSnap.id));
+        delBtn.addEventListener("click", () => deleteRegistration(id));
 
         actions.append(editBtn, delBtn);
         actTd.appendChild(actions);
         tr.appendChild(actTd);
 
         tbody.appendChild(tr);
-      });
+      }
     }
 
     function openEditModal(id) {
@@ -292,15 +317,11 @@
       msgEl.textContent = "";
       errEl.textContent = "";
       try {
-        await withTimeout(
-          deleteDoc(doc(db, "registrations", id)),
-          15000,
-          "Delete registration"
-        );
+        await restRequest("DELETE", `registrations/${encodeURIComponent(id)}`, currentAdmin);
         msgEl.textContent = "Registration deleted.";
         await loadRegistrations();
       } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Delete failed."}`;
+        errEl.textContent = err?.message || "Delete failed.";
       }
     }
 
@@ -336,27 +357,33 @@
       saveBtn.disabled = true;
       saveBtn.textContent = "Saving...";
       try {
-        await withTimeout(
-          updateDoc(doc(db, "registrations", id), {
-            email,
-            fullName,
-            dob,
-            gender,
-            mobile,
-            channelName,
-            channelLink,
-            videoLink1,
-            updatedBy: currentAdmin.uid,
-            updatedAt: serverTimestamp()
-          }),
-          15000,
-          "Update registration"
+        const updatePayload = {
+          email,
+          fullName,
+          dob,
+          gender,
+          mobile,
+          channelName,
+          channelLink,
+          videoLink1,
+          updatedBy: currentAdmin.uid,
+          updatedAtIso: new Date().toISOString()
+        };
+        const fieldPaths = Object.keys(updatePayload)
+          .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
+          .join("&");
+
+        await restRequest(
+          "PATCH",
+          `registrations/${encodeURIComponent(id)}?${fieldPaths}`,
+          currentAdmin,
+          { fields: toRestFields(updatePayload) }
         );
         editModal.classList.add("hidden");
         msgEl.textContent = "Registration updated.";
         await loadRegistrations();
       } catch (err) {
-        errEl.textContent = `${err?.code || "error"}: ${err?.message || "Update failed."}`;
+        errEl.textContent = err?.message || "Update failed.";
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Save Changes";
@@ -372,7 +399,7 @@
       try {
         await loadRegistrations();
       } catch (err) {
-        document.getElementById("panelErr").textContent = `${err?.code || "error"}: ${err?.message || "Refresh failed."}`;
+        document.getElementById("panelErr").textContent = err?.message || "Refresh failed.";
       }
     });
 
@@ -399,23 +426,21 @@
       }
 
       try {
-        const adminSnap = await withTimeout(
-          getDoc(doc(db, "admins", user.uid)),
-          15000,
-          "Admin role check"
-        );
-        if (!adminSnap.exists() || adminSnap.data()?.role !== "admin") {
+        const adminDoc = await restRequest("GET", `admins/${encodeURIComponent(user.uid)}`, user);
+        const role = adminDoc?.fields?.role?.stringValue;
+        if (role !== "admin") {
           await signOut(auth);
           showLogin(`Firestore मध्ये admins/${user.uid} (role: "admin") सेट करा.`);
           return;
         }
+
         currentAdmin = user;
         loadingBox.classList.add("hidden");
         panelBox.classList.remove("hidden");
         document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
         await loadRegistrations();
       } catch (err) {
-        showLogin(`${err?.code || "error"}: ${err?.message || "Authorization check failed."}`);
+        showLogin(err?.message || "Authorization check failed.");
       }
     });
 
