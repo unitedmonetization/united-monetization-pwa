@@ -11,23 +11,24 @@
     .auth-box { max-width: 440px; }
     h2, h3 { margin-top: 0; }
     label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
-    input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+    input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 14px; background: #fff; }
     button { padding: 9px 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
     button.secondary { background: #e2e8f0; color: #0f172a; }
     button.danger { background: #b91c1c; }
     .full-btn { width: 100%; margin-top: 14px; padding: 12px; font-size: 15px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; flex-wrap: wrap; }
     .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
-    .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
+    .info { color: #334155; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
     .hidden { display: none; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
     th { background: #f1f5f9; }
     .table-wrap { overflow-x: auto; }
     .actions { display: flex; gap: 6px; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
     .modal-backdrop.hidden { display: none; }
-    .modal { width: 100%; max-width: 460px; background: #fff; padding: 22px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
+    .modal { width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; background: #fff; padding: 22px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
     .row { display: flex; gap: 10px; margin-top: 14px; }
     .row button { flex: 1; }
   </style>
@@ -35,6 +36,7 @@
 <body>
   <div id="loadingBox" class="box auth-box">
     <h2>Checking admin authorization...</h2>
+    <p id="loadingStatus" class="info"></p>
   </div>
 
   <div id="adminLoginBox" class="box auth-box hidden">
@@ -47,6 +49,7 @@
       <input type="password" id="password" required autocomplete="current-password" />
 
       <button type="submit" id="loginBtn" class="full-btn">Login</button>
+      <div id="loginStatus" class="info"></div>
       <div id="loginErr" class="error"></div>
     </form>
   </div>
@@ -164,12 +167,22 @@
     });
 
     const loadingBox = document.getElementById("loadingBox");
+    const loadingStatus = document.getElementById("loadingStatus");
     const adminLoginBox = document.getElementById("adminLoginBox");
     const panelBox = document.getElementById("panelBox");
     const editModal = document.getElementById("editModal");
 
     let currentAdmin = null;
     const recordsMap = new Map();
+
+    function withTimeout(promise, ms, label) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`${label} timed out. Check network/DNS.`)), ms)
+        )
+      ]);
+    }
 
     function isValidHttpsUrl(raw) {
       try {
@@ -180,19 +193,24 @@
       }
     }
 
-    function showLogin(errText = "") {
+    function showLogin(errText = "", statusText = "") {
       loadingBox.classList.add("hidden");
       panelBox.classList.add("hidden");
       adminLoginBox.classList.remove("hidden");
       document.getElementById("loginErr").textContent = errText;
+      document.getElementById("loginStatus").textContent = statusText;
     }
 
     async function loadRegistrations() {
-      const msgEl = document.getElementById("panelMsg");
       const errEl = document.getElementById("panelErr");
       errEl.textContent = "";
 
-      const snap = await getDocs(collection(db, "registrations"));
+      const snap = await withTimeout(
+        getDocs(collection(db, "registrations")),
+        15000,
+        "Loading registrations"
+      );
+
       const tbody = document.getElementById("regRows");
       tbody.innerHTML = "";
       recordsMap.clear();
@@ -249,8 +267,6 @@
 
         tbody.appendChild(tr);
       });
-
-      if (!msgEl.textContent) msgEl.textContent = "";
     }
 
     function openEditModal(id) {
@@ -276,7 +292,11 @@
       msgEl.textContent = "";
       errEl.textContent = "";
       try {
-        await deleteDoc(doc(db, "registrations", id));
+        await withTimeout(
+          deleteDoc(doc(db, "registrations", id)),
+          15000,
+          "Delete registration"
+        );
         msgEl.textContent = "Registration deleted.";
         await loadRegistrations();
       } catch (err) {
@@ -312,24 +332,34 @@
         return;
       }
 
+      const saveBtn = document.getElementById("saveEditBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
       try {
-        await updateDoc(doc(db, "registrations", id), {
-          email,
-          fullName,
-          dob,
-          gender,
-          mobile,
-          channelName,
-          channelLink,
-          videoLink1,
-          updatedBy: currentAdmin.uid,
-          updatedAt: serverTimestamp()
-        });
+        await withTimeout(
+          updateDoc(doc(db, "registrations", id), {
+            email,
+            fullName,
+            dob,
+            gender,
+            mobile,
+            channelName,
+            channelLink,
+            videoLink1,
+            updatedBy: currentAdmin.uid,
+            updatedAt: serverTimestamp()
+          }),
+          15000,
+          "Update registration"
+        );
         editModal.classList.add("hidden");
         msgEl.textContent = "Registration updated.";
         await loadRegistrations();
       } catch (err) {
         errEl.textContent = `${err?.code || "error"}: ${err?.message || "Update failed."}`;
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Changes";
       }
     });
 
@@ -337,11 +367,18 @@
       editModal.classList.add("hidden");
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", () => {
-      if (currentAdmin) loadRegistrations();
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      if (!currentAdmin) return;
+      try {
+        await loadRegistrations();
+      } catch (err) {
+        document.getElementById("panelErr").textContent = `${err?.code || "error"}: ${err?.message || "Refresh failed."}`;
+      }
     });
 
-    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
 
     onAuthStateChanged(auth, async (user) => {
       currentAdmin = null;
@@ -350,6 +387,11 @@
         return;
       }
 
+      loadingBox.classList.remove("hidden");
+      adminLoginBox.classList.add("hidden");
+      panelBox.classList.add("hidden");
+      loadingStatus.textContent = `Verifying ${user.email || ""}...`;
+
       if ((user.email || "").trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         await signOut(auth);
         showLogin("हा अकाउंट Admin नाही.");
@@ -357,7 +399,11 @@
       }
 
       try {
-        const adminSnap = await getDoc(doc(db, "admins", user.uid));
+        const adminSnap = await withTimeout(
+          getDoc(doc(db, "admins", user.uid)),
+          15000,
+          "Admin role check"
+        );
         if (!adminSnap.exists() || adminSnap.data()?.role !== "admin") {
           await signOut(auth);
           showLogin(`Firestore मध्ये admins/${user.uid} (role: "admin") सेट करा.`);
@@ -365,7 +411,6 @@
         }
         currentAdmin = user;
         loadingBox.classList.add("hidden");
-        adminLoginBox.classList.add("hidden");
         panelBox.classList.remove("hidden");
         document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
         await loadRegistrations();
@@ -379,19 +424,30 @@
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       const btn = document.getElementById("loginBtn");
-      document.getElementById("loginErr").textContent = "";
+      const statusEl = document.getElementById("loginStatus");
+      const errEl = document.getElementById("loginErr");
+
+      errEl.textContent = "";
+      statusEl.textContent = "Connecting to Firebase Auth...";
 
       if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        document.getElementById("loginErr").textContent = `फक्त ${ADMIN_EMAIL} वापरता येईल.`;
+        statusEl.textContent = "";
+        errEl.textContent = `फक्त ${ADMIN_EMAIL} वापरता येईल.`;
         return;
       }
 
       btn.disabled = true;
       btn.textContent = "Logging in...";
       try {
-        await signInWithEmailAndPassword(auth, email, password);
+        await withTimeout(
+          signInWithEmailAndPassword(auth, email, password),
+          15000,
+          "Sign in"
+        );
+        statusEl.textContent = "Signed in. Checking admin role...";
       } catch (err) {
-        document.getElementById("loginErr").textContent = `${err?.code || "error"}: ${err?.message || "Login failed."}`;
+        statusEl.textContent = "";
+        errEl.textContent = `${err?.code || "auth-error"}: ${err?.message || "Login failed."}`;
       } finally {
         btn.disabled = false;
         btn.textContent = "Login";
