@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Names</title>
+  <title>Admin Names (RTDB)</title>
   <style>
-    table { border-collapse: collapse; margin-top: 12px; width: 100%; max-width: 720px; }
+    table { border-collapse: collapse; margin-top: 12px; width: 100%; max-width: 760px; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
   </style>
 </head>
@@ -21,7 +21,7 @@
   <div id="panelBox" style="display:none;">
     <button id="logoutBtn" type="button">Logout</button>
     <h3>Names (Read / Write / Delete)</h3>
-    <input type="text" id="newDocId" placeholder="User UID (for new)" />
+    <input type="text" id="newUid" placeholder="User UID (for new)" />
     <input type="text" id="newName" placeholder="Name" />
     <button id="addBtn" type="button">Add / Write</button>
     <p id="panelMsg"></p>
@@ -46,6 +46,7 @@
       apiKey: "AIzaSyCFZR20MgLf2CHKrgXMXCCsqFc9zZ7dUR0",
       authDomain: "united-monetization-um.firebaseapp.com",
       projectId: "united-monetization-um",
+      databaseURL: "https://united-monetization-um-default-rtdb.asia-southeast1.firebasedatabase.app",
       storageBucket: "united-monetization-um.firebasestorage.app",
       messagingSenderId: "575314953669",
       appId: "1:575314953669:web:01c59334bca834f2abf7ac",
@@ -53,7 +54,6 @@
     };
 
     const ADMIN_EMAIL = "united.monetization@gmail.com";
-    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
@@ -63,28 +63,22 @@
     const panelMsg = document.getElementById("panelMsg");
     const rows = document.getElementById("rows");
 
-    async function restReq(method, path, user, body = null) {
+    async function rtdbReq(method, path, user, body = null) {
       const token = await user.getIdToken(true);
-      const opts = {
-        method,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
-      };
-      if (body) opts.body = JSON.stringify(body);
-      const res = await fetch(`${REST_BASE}/${path}`, opts);
-      if (res.status === 404) return null;
+      const url = `${firebaseConfig.databaseURL}/${path}.json?auth=${encodeURIComponent(token)}`;
+      const opts = { method, headers: { "Content-Type": "application/json" } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
       if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
-      const txt = await res.text();
-      return txt ? JSON.parse(txt) : {};
+      return res.json();
     }
 
     async function loadRows(user) {
-      const data = await restReq("GET", "names?pageSize=200", user);
-      const docs = data?.documents || [];
+      const data = (await rtdbReq("GET", "names", user)) || {};
       rows.innerHTML = "";
-      for (const d of docs) {
-        const uid = d.name.split("/").pop();
-        const emailVal = d.fields?.email?.stringValue || "";
-        const nameVal = d.fields?.name?.stringValue || "";
+      for (const [uid, item] of Object.entries(data)) {
+        const emailVal = item?.email || "";
+        const nameVal = item?.name || "";
 
         const tr = document.createElement("tr");
         const input = document.createElement("input");
@@ -93,8 +87,9 @@
         const saveBtn = document.createElement("button");
         saveBtn.textContent = "Write";
         saveBtn.onclick = async () => {
-          await restReq("PATCH", `names/${encodeURIComponent(uid)}`, user, {
-            fields: { email: { stringValue: emailVal }, name: { stringValue: input.value.trim() } }
+          await rtdbReq("PUT", `names/${encodeURIComponent(uid)}`, user, {
+            email: emailVal,
+            name: input.value.trim()
           });
           panelMsg.textContent = "Updated.";
           await loadRows(user);
@@ -103,7 +98,7 @@
         const delBtn = document.createElement("button");
         delBtn.textContent = "Delete";
         delBtn.onclick = async () => {
-          await restReq("DELETE", `names/${encodeURIComponent(uid)}`, user);
+          await rtdbReq("DELETE", `names/${encodeURIComponent(uid)}`, user);
           panelMsg.textContent = "Deleted.";
           await loadRows(user);
         };
@@ -133,14 +128,12 @@
 
     document.getElementById("addBtn").onclick = async () => {
       const user = auth.currentUser;
-      const uid = newDocId.value.trim();
+      const uid = newUid.value.trim();
       const val = newName.value.trim();
       if (!user || !uid || !val) return;
-      await restReq("PATCH", `names/${encodeURIComponent(uid)}`, user, {
-        fields: { name: { stringValue: val } }
-      });
+      await rtdbReq("PUT", `names/${encodeURIComponent(uid)}`, user, { name: val });
       panelMsg.textContent = "Written.";
-      newDocId.value = "";
+      newUid.value = "";
       newName.value = "";
       await loadRows(user);
     };
@@ -158,15 +151,20 @@
         loginErr.textContent = "Not admin.";
         return;
       }
-      const adminDoc = await restReq("GET", `admins/${encodeURIComponent(user.uid)}`, user);
-      if (adminDoc?.fields?.role?.stringValue !== "admin") {
+      try {
+        const adminData = await rtdbReq("GET", `admins/${encodeURIComponent(user.uid)}`, user);
+        if (adminData?.role !== "admin") {
+          await signOut(auth);
+          loginErr.textContent = `Set admins/${user.uid}/role = "admin"`;
+          return;
+        }
+        loginBox.style.display = "none";
+        panelBox.style.display = "block";
+        await loadRows(user);
+      } catch (err) {
         await signOut(auth);
-        loginErr.textContent = `Set admins/${user.uid} role="admin"`;
-        return;
+        loginErr.textContent = err.message;
       }
-      loginBox.style.display = "none";
-      panelBox.style.display = "block";
-      await loadRows(user);
     });
   </script>
 </body>
