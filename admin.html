@@ -207,7 +207,7 @@
     }
 
     async function restRequest(method, path, user, body = null) {
-      const token = await withTimeout(user.getIdToken(), 10000, "ID token");
+      const token = await withTimeout(user.getIdToken(true), 10000, "ID token");
       const opts = {
         method,
         headers: {
@@ -426,11 +426,27 @@
       }
 
       try {
-        const adminDoc = await restRequest("GET", `admins/${encodeURIComponent(user.uid)}`, user);
+        const token = await withTimeout(user.getIdToken(true), 10000, "ID token");
+        const rawRes = await withTimeout(
+          fetch(`${REST_BASE}/admins/${encodeURIComponent(user.uid)}`, {
+            headers: { Authorization: `Bearer ${token}` }
+          }),
+          15000,
+          "REST admin check"
+        );
+        const rawText = await rawRes.text();
+
+        if (!rawRes.ok) {
+          await signOut(auth);
+          showLogin(`UID: ${user.uid} | HTTP ${rawRes.status} | ${rawText}`);
+          return;
+        }
+
+        const adminDoc = rawText ? JSON.parse(rawText) : null;
         const role = adminDoc?.fields?.role?.stringValue;
         if (role !== "admin") {
           await signOut(auth);
-          showLogin(`Firestore मध्ये admins/${user.uid} (role: "admin") सेट करा.`);
+          showLogin(`UID: ${user.uid} | role: ${role ?? "missing"}`);
           return;
         }
 
@@ -440,7 +456,7 @@
         document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
         await loadRegistrations();
       } catch (err) {
-        showLogin(err?.message || "Authorization check failed.");
+        showLogin(`UID: ${user.uid} | ${err?.message || "Authorization check failed."}`);
       }
     });
 
