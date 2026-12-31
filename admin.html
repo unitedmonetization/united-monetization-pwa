@@ -3,127 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>United Monetization Admin - Registrations</title>
-  <meta name="theme-color" content="#0f172a" />
+  <title>Admin Names</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
-    .box { max-width: 960px; margin: 28px auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
-    .auth-box { max-width: 440px; }
-    h2, h3 { margin-top: 0; }
-    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; }
-    input, select { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 14px; background: #fff; }
-    button { padding: 9px 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
-    button.secondary { background: #e2e8f0; color: #0f172a; }
-    button.danger { background: #b91c1c; }
-    .full-btn { width: 100%; margin-top: 14px; padding: 12px; font-size: 15px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #475569; flex-wrap: wrap; }
-    .error { color: #b91c1c; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
-    .ok { color: #15803d; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
-    .info { color: #334155; font-size: 13px; font-weight: 600; margin-top: 10px; word-break: break-word; }
-    .hidden { display: none; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
-    th { background: #f1f5f9; }
-    .table-wrap { overflow-x: auto; }
-    .actions { display: flex; gap: 6px; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-    .modal-backdrop.hidden { display: none; }
-    .modal { width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; background: #fff; padding: 22px; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.2); }
-    .row { display: flex; gap: 10px; margin-top: 14px; }
-    .row button { flex: 1; }
+    table { border-collapse: collapse; margin-top: 12px; width: 100%; max-width: 720px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
   </style>
 </head>
 <body>
-  <div id="loadingBox" class="box auth-box">
-    <h2>Checking admin authorization...</h2>
-    <p id="loadingStatus" class="info"></p>
+  <div id="loginBox">
+    <h3>Admin Login</h3>
+    <input type="email" id="email" value="united.monetization@gmail.com" required />
+    <input type="password" id="password" placeholder="Password" required />
+    <button id="loginBtn" type="button">Login</button>
+    <p id="loginErr"></p>
   </div>
 
-  <div id="adminLoginBox" class="box auth-box hidden">
-    <h2>Admin Login</h2>
-    <form id="adminLoginForm">
-      <label for="email">Admin Email *</label>
-      <input type="email" id="email" required value="united.monetization@gmail.com" autocomplete="email" />
-
-      <label for="password">Password *</label>
-      <input type="password" id="password" required autocomplete="current-password" />
-
-      <button type="submit" id="loginBtn" class="full-btn">Login</button>
-      <div id="loginStatus" class="info"></div>
-      <div id="loginErr" class="error"></div>
-    </form>
-  </div>
-
-  <div id="panelBox" class="box hidden">
-    <div class="topbar">
-      <span id="adminBadge"></span>
-      <div class="actions">
-        <button type="button" id="refreshBtn" class="secondary">Refresh</button>
-        <button type="button" id="logoutBtn">Logout</button>
-      </div>
-    </div>
-
-    <h2>Registrations (<span id="regCount">0</span>)</h2>
-    <div id="panelMsg" class="ok"></div>
-    <div id="panelErr" class="error"></div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Full Name</th>
-            <th>Email</th>
-            <th>Mobile</th>
-            <th>Channel</th>
-            <th>Channel Link</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="regRows"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Edit Modal -->
-  <div id="editModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <h3>Edit Registration</h3>
-      <form id="editForm">
-        <input type="hidden" id="editId" />
-
-        <label for="editEmail">Email *</label>
-        <input type="email" id="editEmail" required />
-
-        <label for="editFullName">Full Name *</label>
-        <input type="text" id="editFullName" required />
-
-        <label for="editDob">Date of Birth *</label>
-        <input type="date" id="editDob" required />
-
-        <label for="editGender">Gender *</label>
-        <select id="editGender" required>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-        </select>
-
-        <label for="editMobile">Mobile *</label>
-        <input type="tel" id="editMobile" required minlength="10" />
-
-        <label for="editChannelName">Channel Name *</label>
-        <input type="text" id="editChannelName" required />
-
-        <label for="editChannelLink">Channel Link *</label>
-        <input type="url" id="editChannelLink" required />
-
-        <label for="editVideoLink1">Video Link 1 *</label>
-        <input type="url" id="editVideoLink1" required />
-
-        <div class="row">
-          <button type="submit" id="saveEditBtn">Save Changes</button>
-          <button type="button" id="cancelEditBtn" class="secondary">Cancel</button>
-        </div>
-      </form>
-    </div>
+  <div id="panelBox" style="display:none;">
+    <button id="logoutBtn" type="button">Logout</button>
+    <h3>Names (Read / Write / Delete)</h3>
+    <input type="text" id="newDocId" placeholder="User UID (for new)" />
+    <input type="text" id="newName" placeholder="Name" />
+    <button id="addBtn" type="button">Add / Write</button>
+    <p id="panelMsg"></p>
+    <table>
+      <thead>
+        <tr><th>UID</th><th>Email</th><th>Name</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
   </div>
 
   <script type="module">
@@ -146,353 +53,120 @@
     };
 
     const ADMIN_EMAIL = "united.monetization@gmail.com";
-    const PROJECT_ID = firebaseConfig.projectId;
-    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
-
+    const REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    const loadingBox = document.getElementById("loadingBox");
-    const loadingStatus = document.getElementById("loadingStatus");
-    const adminLoginBox = document.getElementById("adminLoginBox");
+    const loginBox = document.getElementById("loginBox");
     const panelBox = document.getElementById("panelBox");
-    const editModal = document.getElementById("editModal");
+    const loginErr = document.getElementById("loginErr");
+    const panelMsg = document.getElementById("panelMsg");
+    const rows = document.getElementById("rows");
 
-    let currentAdmin = null;
-    const recordsMap = new Map();
-
-    function withTimeout(promise, ms, label) {
-      return Promise.race([
-        promise,
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`${label} timed out. Check network/DNS.`)), ms)
-        )
-      ]);
-    }
-
-    function isValidHttpsUrl(raw) {
-      try {
-        const parsed = new URL(String(raw || "").trim());
-        return parsed.protocol === "https:" && Boolean(parsed.hostname);
-      } catch {
-        return false;
-      }
-    }
-
-    function showLogin(errText = "", statusText = "") {
-      loadingBox.classList.add("hidden");
-      panelBox.classList.add("hidden");
-      adminLoginBox.classList.remove("hidden");
-      document.getElementById("loginErr").textContent = errText;
-      document.getElementById("loginStatus").textContent = statusText;
-    }
-
-    function parseRestFields(fields = {}) {
-      const out = {};
-      for (const [k, v] of Object.entries(fields)) {
-        if ("stringValue" in v) out[k] = v.stringValue;
-        else if ("integerValue" in v) out[k] = Number(v.integerValue);
-        else if ("booleanValue" in v) out[k] = v.booleanValue;
-      }
-      return out;
-    }
-
-    function toRestFields(obj) {
-      const fields = {};
-      for (const [k, v] of Object.entries(obj)) {
-        if (v === undefined || v === null) continue;
-        fields[k] = { stringValue: String(v) };
-      }
-      return fields;
-    }
-
-    async function restRequest(method, path, user, body = null) {
-      const token = await withTimeout(user.getIdToken(true), 10000, "ID token");
+    async function restReq(method, path, user, body = null) {
+      const token = await user.getIdToken(true);
       const opts = {
         method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }
       };
-      if (body !== null) opts.body = JSON.stringify(body);
-
-      const res = await withTimeout(fetch(`${REST_BASE}/${path}`, opts), 15000, `REST ${method}`);
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(`${REST_BASE}/${path}`, opts);
       if (res.status === 404) return null;
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`REST ${res.status}: ${txt}`);
-      }
-      const text = await res.text();
-      return text ? JSON.parse(text) : {};
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : {};
     }
 
-    async function loadRegistrations() {
-      if (!currentAdmin) return;
-      const errEl = document.getElementById("panelErr");
-      errEl.textContent = "";
-
-      const data = await restRequest("GET", "registrations?pageSize=200", currentAdmin);
-      const docs = Array.isArray(data?.documents) ? data.documents : [];
-
-      const tbody = document.getElementById("regRows");
-      tbody.innerHTML = "";
-      recordsMap.clear();
-      document.getElementById("regCount").textContent = String(docs.length);
-
-      for (const docObj of docs) {
-        const id = docObj.name.split("/").pop();
-        const record = parseRestFields(docObj.fields);
-        recordsMap.set(id, record);
+    async function loadRows(user) {
+      const data = await restReq("GET", "names?pageSize=200", user);
+      const docs = data?.documents || [];
+      rows.innerHTML = "";
+      for (const d of docs) {
+        const uid = d.name.split("/").pop();
+        const emailVal = d.fields?.email?.stringValue || "";
+        const nameVal = d.fields?.name?.stringValue || "";
 
         const tr = document.createElement("tr");
+        const input = document.createElement("input");
+        input.value = nameVal;
 
-        const values = [
-          record.fullName || "",
-          record.email || record.authEmail || "",
-          record.mobile || "",
-          record.channelName || ""
-        ];
-        values.forEach((v) => {
-          const td = document.createElement("td");
-          td.textContent = v;
-          tr.appendChild(td);
-        });
-
-        const linkTd = document.createElement("td");
-        if (isValidHttpsUrl(record.channelLink)) {
-          const a = document.createElement("a");
-          a.href = record.channelLink;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.textContent = "Open";
-          linkTd.appendChild(a);
-        }
-        tr.appendChild(linkTd);
-
-        const actTd = document.createElement("td");
-        const actions = document.createElement("div");
-        actions.className = "actions";
-
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "secondary";
-        editBtn.textContent = "Edit";
-        editBtn.addEventListener("click", () => openEditModal(id));
+        const saveBtn = document.createElement("button");
+        saveBtn.textContent = "Write";
+        saveBtn.onclick = async () => {
+          await restReq("PATCH", `names/${encodeURIComponent(uid)}`, user, {
+            fields: { email: { stringValue: emailVal }, name: { stringValue: input.value.trim() } }
+          });
+          panelMsg.textContent = "Updated.";
+          await loadRows(user);
+        };
 
         const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "danger";
         delBtn.textContent = "Delete";
-        delBtn.addEventListener("click", () => deleteRegistration(id));
+        delBtn.onclick = async () => {
+          await restReq("DELETE", `names/${encodeURIComponent(uid)}`, user);
+          panelMsg.textContent = "Deleted.";
+          await loadRows(user);
+        };
 
-        actions.append(editBtn, delBtn);
-        actTd.appendChild(actions);
-        tr.appendChild(actTd);
-
-        tbody.appendChild(tr);
+        const tdUid = document.createElement("td"); tdUid.textContent = uid;
+        const tdEmail = document.createElement("td"); tdEmail.textContent = emailVal;
+        const tdName = document.createElement("td"); tdName.appendChild(input);
+        const tdAct = document.createElement("td"); tdAct.append(saveBtn, delBtn);
+        tr.append(tdUid, tdEmail, tdName, tdAct);
+        rows.appendChild(tr);
       }
     }
 
-    function openEditModal(id) {
-      const r = recordsMap.get(id);
-      if (!r) return;
-      document.getElementById("editId").value = id;
-      document.getElementById("editEmail").value = r.email || r.authEmail || "";
-      document.getElementById("editFullName").value = r.fullName || "";
-      document.getElementById("editDob").value = r.dob || "";
-      document.getElementById("editGender").value = r.gender || "Male";
-      document.getElementById("editMobile").value = r.mobile || "";
-      document.getElementById("editChannelName").value = r.channelName || "";
-      document.getElementById("editChannelLink").value = r.channelLink || "";
-      document.getElementById("editVideoLink1").value = r.videoLink1 || "";
-      editModal.classList.remove("hidden");
-    }
-
-    async function deleteRegistration(id) {
-      if (!currentAdmin) return;
-      if (!confirm("ही नोंदणी कायमची डिलीट करायची का?")) return;
-      const msgEl = document.getElementById("panelMsg");
-      const errEl = document.getElementById("panelErr");
-      msgEl.textContent = "";
-      errEl.textContent = "";
-      try {
-        await restRequest("DELETE", `registrations/${encodeURIComponent(id)}`, currentAdmin);
-        msgEl.textContent = "Registration deleted.";
-        await loadRegistrations();
-      } catch (err) {
-        errEl.textContent = err?.message || "Delete failed.";
-      }
-    }
-
-    document.getElementById("editForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentAdmin) return;
-
-      const id = document.getElementById("editId").value;
-      const email = document.getElementById("editEmail").value.trim();
-      const fullName = document.getElementById("editFullName").value.trim();
-      const dob = document.getElementById("editDob").value;
-      const gender = document.getElementById("editGender").value;
-      const mobile = document.getElementById("editMobile").value.replace(/\D/g, "");
-      const channelName = document.getElementById("editChannelName").value.trim();
-      const channelLink = document.getElementById("editChannelLink").value.trim();
-      const videoLink1 = document.getElementById("editVideoLink1").value.trim();
-
-      const msgEl = document.getElementById("panelMsg");
-      const errEl = document.getElementById("panelErr");
-      msgEl.textContent = "";
-      errEl.textContent = "";
-
-      if (
-        !email || !fullName || !dob || !["Male", "Female"].includes(gender) ||
-        mobile.length < 10 || !channelName ||
-        !isValidHttpsUrl(channelLink) || !isValidHttpsUrl(videoLink1)
-      ) {
-        errEl.textContent = "सर्व फील्ड्स आणि valid https:// लिंक्स तपासा.";
+    document.getElementById("loginBtn").onclick = async () => {
+      loginErr.textContent = "";
+      const e = email.value.trim();
+      if (e.toLowerCase() !== ADMIN_EMAIL) {
+        loginErr.textContent = "Admin email only.";
         return;
       }
-
-      const saveBtn = document.getElementById("saveEditBtn");
-      saveBtn.disabled = true;
-      saveBtn.textContent = "Saving...";
       try {
-        const updatePayload = {
-          email,
-          fullName,
-          dob,
-          gender,
-          mobile,
-          channelName,
-          channelLink,
-          videoLink1,
-          updatedBy: currentAdmin.uid,
-          updatedAtIso: new Date().toISOString()
-        };
-        const fieldPaths = Object.keys(updatePayload)
-          .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
-          .join("&");
-
-        await restRequest(
-          "PATCH",
-          `registrations/${encodeURIComponent(id)}?${fieldPaths}`,
-          currentAdmin,
-          { fields: toRestFields(updatePayload) }
-        );
-        editModal.classList.add("hidden");
-        msgEl.textContent = "Registration updated.";
-        await loadRegistrations();
+        await signInWithEmailAndPassword(auth, e, password.value);
       } catch (err) {
-        errEl.textContent = err?.message || "Update failed.";
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = "Save Changes";
+        loginErr.textContent = err.message;
       }
-    });
+    };
 
-    document.getElementById("cancelEditBtn").addEventListener("click", () => {
-      editModal.classList.add("hidden");
-    });
+    document.getElementById("addBtn").onclick = async () => {
+      const user = auth.currentUser;
+      const uid = newDocId.value.trim();
+      const val = newName.value.trim();
+      if (!user || !uid || !val) return;
+      await restReq("PATCH", `names/${encodeURIComponent(uid)}`, user, {
+        fields: { name: { stringValue: val } }
+      });
+      panelMsg.textContent = "Written.";
+      newDocId.value = "";
+      newName.value = "";
+      await loadRows(user);
+    };
 
-    document.getElementById("refreshBtn").addEventListener("click", async () => {
-      if (!currentAdmin) return;
-      try {
-        await loadRegistrations();
-      } catch (err) {
-        document.getElementById("panelErr").textContent = err?.message || "Refresh failed.";
-      }
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      await signOut(auth);
-    });
+    document.getElementById("logoutBtn").onclick = () => signOut(auth);
 
     onAuthStateChanged(auth, async (user) => {
-      currentAdmin = null;
       if (!user) {
-        showLogin();
+        loginBox.style.display = "block";
+        panelBox.style.display = "none";
         return;
       }
-
-      loadingBox.classList.remove("hidden");
-      adminLoginBox.classList.add("hidden");
-      panelBox.classList.add("hidden");
-      loadingStatus.textContent = `Verifying ${user.email || ""}...`;
-
-      if ((user.email || "").trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
         await signOut(auth);
-        showLogin("हा अकाउंट Admin नाही.");
+        loginErr.textContent = "Not admin.";
         return;
       }
-
-      try {
-        const token = await withTimeout(user.getIdToken(true), 10000, "ID token");
-        const rawRes = await withTimeout(
-          fetch(`${REST_BASE}/admins/${encodeURIComponent(user.uid)}`, {
-            headers: { Authorization: `Bearer ${token}` }
-          }),
-          15000,
-          "REST admin check"
-        );
-        const rawText = await rawRes.text();
-
-        if (!rawRes.ok) {
-          await signOut(auth);
-          showLogin(`UID: ${user.uid} | HTTP ${rawRes.status} | ${rawText}`);
-          return;
-        }
-
-        const adminDoc = rawText ? JSON.parse(rawText) : null;
-        const role = adminDoc?.fields?.role?.stringValue;
-        if (role !== "admin") {
-          await signOut(auth);
-          showLogin(`UID: ${user.uid} | role: ${role ?? "missing"}`);
-          return;
-        }
-
-        currentAdmin = user;
-        loadingBox.classList.add("hidden");
-        panelBox.classList.remove("hidden");
-        document.getElementById("adminBadge").textContent = `Admin: ${user.email}`;
-        await loadRegistrations();
-      } catch (err) {
-        showLogin(`UID: ${user.uid} | ${err?.message || "Authorization check failed."}`);
-      }
-    });
-
-    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const btn = document.getElementById("loginBtn");
-      const statusEl = document.getElementById("loginStatus");
-      const errEl = document.getElementById("loginErr");
-
-      errEl.textContent = "";
-      statusEl.textContent = "Connecting to Firebase Auth...";
-
-      if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        statusEl.textContent = "";
-        errEl.textContent = `फक्त ${ADMIN_EMAIL} वापरता येईल.`;
+      const adminDoc = await restReq("GET", `admins/${encodeURIComponent(user.uid)}`, user);
+      if (adminDoc?.fields?.role?.stringValue !== "admin") {
+        await signOut(auth);
+        loginErr.textContent = `Set admins/${user.uid} role="admin"`;
         return;
       }
-
-      btn.disabled = true;
-      btn.textContent = "Logging in...";
-      try {
-        await withTimeout(
-          signInWithEmailAndPassword(auth, email, password),
-          15000,
-          "Sign in"
-        );
-        statusEl.textContent = "Signed in. Checking admin role...";
-      } catch (err) {
-        statusEl.textContent = "";
-        errEl.textContent = `${err?.code || "auth-error"}: ${err?.message || "Login failed."}`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Login";
-      }
+      loginBox.style.display = "none";
+      panelBox.style.display = "block";
+      await loadRows(user);
     });
   </script>
 </body>
